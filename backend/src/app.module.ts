@@ -4,12 +4,14 @@ import { TypeOrmModule } from '@nestjs/typeorm';
 
 import { AppController } from './app.controller';
 import { AppService } from './app.service';
-import { createDatabaseOptions } from './database/database.config';
-import { ApiExceptionFilter } from './http/api-exception.filter';
-import { createRequestValidationPipe } from './http/request-validation.pipe';
+import { createDatabaseOptions } from './infrastructure/database/database.config';
+import { ApiExceptionFilter } from './infrastructure/http/api-exception.filter';
+import { createRequestValidationPipe } from './infrastructure/http/request-validation.pipe';
+import { RoutesModule } from './modules/routes/routes.module';
 
 @Module({
   imports: [
+    RoutesModule,
     TypeOrmModule.forRootAsync({
       useFactory: () => ({ ...createDatabaseOptions(), retryAttempts: 1 }),
     }),

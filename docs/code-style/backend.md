@@ -9,7 +9,8 @@ and [OpenAPI](../api/openapi.yaml) for the planned HTTP contract.
 
 ## Architecture and Files
 
-Use a modular monolith with business modules under `src/<module>/`.
+Use a modular monolith with business modules under `src/modules/<module>/`
+and shared database/HTTP infrastructure under `src/infrastructure/`.
 Dependencies follow Controller → Service → Repository:
 
 - Controllers handle HTTP input/output and delegate use cases.

@@ -26,7 +26,7 @@ import request from 'supertest';
 import type { App } from 'supertest/types';
 
 import { AppModule } from '../src/app.module';
-import type { ApiError } from '../src/http/api-error';
+import type { ApiError } from '../src/infrastructure/http/api-error';
 
 class ItemDto {
   @IsDefined()

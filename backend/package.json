@@ -21,10 +21,10 @@
     "lint:fix": "eslint \"{src,apps,libs,test}/**/*.ts\" --fix",
     "typecheck": "tsc --noEmit --incremental false",
     "migration:create": "typeorm migration:create",
-    "migration:run": "typeorm migration:run -d dist/database/data-source.js",
-    "migration:show": "typeorm migration:show -d dist/database/data-source.js",
-    "migration:revert": "typeorm migration:revert -d dist/database/data-source.js",
-    "db:check": "node dist/database/check-connection.js"
+    "migration:run": "typeorm migration:run -d dist/infrastructure/database/data-source.js",
+    "migration:show": "typeorm migration:show -d dist/infrastructure/database/data-source.js",
+    "migration:revert": "typeorm migration:revert -d dist/infrastructure/database/data-source.js",
+    "db:check": "node dist/infrastructure/database/check-connection.js"
   },
   "dependencies": {
     "@nestjs/common": "^11.0.1",

@@ -10,7 +10,7 @@ jest.mock('node:fs', () => ({
 const environment: NodeJS.ProcessEnv = {
   DB_HOST: 'localhost',
   DB_PORT: '5432',
-  DB_USER: 'vas',
+  DB_USER: 'test_user',
   DB_NAME: 'tms_test',
 };
 
@@ -21,11 +21,10 @@ describe('database configuration', () => {
       type: 'postgres',
       host: 'localhost',
       port: 5432,
-      username: 'vas',
+      username: 'test_user',
       database: 'tms_test',
       synchronize: false,
       migrationsRun: false,
-      entities: [],
       logging: false,
     });
   });
@@ -52,14 +51,14 @@ describe('database configuration', () => {
     jest
       .mocked(readFileSync)
       .mockReturnValue(
-        'DB_HOST=localhost\nDB_PORT=5432\nDB_USER=vas\nDB_NAME=tms_dev\n',
+        'DB_HOST=localhost\nDB_PORT=5432\nDB_USER=test_user\nDB_NAME=tms_dev\n',
       );
     const before = process.env.DB_NAME;
     expect(createDatabaseOptions({ DB_NAME: 'tms_test' })).toMatchObject({
       database: 'tms_test',
       host: 'localhost',
       port: 5432,
-      username: 'vas',
+      username: 'test_user',
     });
     expect(process.env.DB_NAME).toBe(before);
   });

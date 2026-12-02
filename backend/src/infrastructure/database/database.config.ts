@@ -4,6 +4,10 @@ import { parseEnv } from 'node:util';
 
 import type { DataSourceOptions } from 'typeorm';
 
+import { DistributionCenterEntity } from '../../modules/distribution-centers/distribution-center.entity';
+import { LogisticsPointEntity } from '../../modules/logistics-points/logistics-point.entity';
+import { RouteEntity } from '../../modules/routes/route.entity';
+
 export const readDatabaseOptions = (
   environment: NodeJS.ProcessEnv,
 ): DataSourceOptions => {
@@ -30,7 +34,7 @@ export const readDatabaseOptions = (
     username: required('DB_USER'),
     password: environment.DB_PASSWORD || undefined,
     database: required('DB_NAME'),
-    entities: [],
+    entities: [DistributionCenterEntity, LogisticsPointEntity, RouteEntity],
     migrations: [resolve(__dirname, 'migrations', '*.js')],
     synchronize: false,
     migrationsRun: false,
@@ -42,8 +46,8 @@ export const readDatabaseOptions = (
 export const createDatabaseOptions = (
   environment: NodeJS.ProcessEnv = process.env,
 ): DataSourceOptions => {
-  // Both src/database and dist/database resolve to the same backend/.env.
-  const envFile = resolve(__dirname, '..', '..', '.env');
+  // Source and compiled infrastructure/database resolve to backend/.env.
+  const envFile = resolve(__dirname, '..', '..', '..', '.env');
   const localEnvironment = existsSync(envFile)
     ? parseEnv(readFileSync(envFile, 'utf8'))
     : {};

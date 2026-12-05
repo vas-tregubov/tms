@@ -1,11 +1,12 @@
 import { Injectable } from '@nestjs/common';
-import { DataSource, type Repository } from 'typeorm';
+import { DataSource, type EntityManager, type Repository } from 'typeorm';
 
+import { PointEntity, type PointType } from '../points/point.entity';
 import { RouteEntity, type RouteStatus } from './route.entity';
 
-// Persistence inputs, not HTTP DTOs. References retain the directory discriminator.
+// Persistence inputs, not HTTP DTOs. Type must match the global point registry.
 type PointReference = {
-  type: 'distribution-center' | 'logistics-point';
+  type: PointType;
   id: string;
 };
 
@@ -42,7 +43,7 @@ export class RoutesRepository {
         endTime: input.endTime,
         comment: input.comment ?? null,
       });
-      this.applyPoints(route, input);
+      await this.applyPoints(manager, route, input);
       const saved = await repository.save(route);
       return this.query(repository)
         .where('route.id = :id', { id: saved.id })
@@ -121,7 +122,7 @@ export class RoutesRepository {
       if (changes.startTime !== undefined) route.startTime = changes.startTime;
       if (changes.endTime !== undefined) route.endTime = changes.endTime;
       if (changes.comment !== undefined) route.comment = changes.comment;
-      this.applyPoints(route, changes);
+      await this.applyPoints(manager, route, changes);
       await repository.save(route);
       return this.query(repository).where('route.id = :id', { id }).getOne();
     });
@@ -130,30 +131,31 @@ export class RoutesRepository {
   private query(repository: Repository<RouteEntity>) {
     return repository
       .createQueryBuilder('route')
-      .leftJoinAndSelect('route.startDistributionCenter', 'startDc')
-      .leftJoinAndSelect('route.startLogisticsPoint', 'startLp')
-      .leftJoinAndSelect('route.endDistributionCenter', 'endDc')
-      .leftJoinAndSelect('route.endLogisticsPoint', 'endLp');
+      .leftJoinAndSelect('route.startPoint', 'startPoint')
+      .leftJoinAndSelect('startPoint.distributionCenter', 'startDc')
+      .leftJoinAndSelect('startPoint.logisticsPoint', 'startLp')
+      .leftJoinAndSelect('route.endPoint', 'endPoint')
+      .leftJoinAndSelect('endPoint.distributionCenter', 'endDc')
+      .leftJoinAndSelect('endPoint.logisticsPoint', 'endLp');
   }
 
-  private applyPoints(route: RouteEntity, input: UpdateRouteInput): void {
-    if (input.startPoint !== undefined) {
-      route.startDistributionCenterId =
-        input.startPoint.type === 'distribution-center'
-          ? input.startPoint.id
-          : null;
-      route.startLogisticsPointId =
-        input.startPoint.type === 'logistics-point'
-          ? input.startPoint.id
-          : null;
-    }
-    if (input.endPoint !== undefined) {
-      route.endDistributionCenterId =
-        input.endPoint.type === 'distribution-center'
-          ? input.endPoint.id
-          : null;
-      route.endLogisticsPointId =
-        input.endPoint.type === 'logistics-point' ? input.endPoint.id : null;
+  private async applyPoints(
+    manager: EntityManager,
+    route: RouteEntity,
+    input: UpdateRouteInput,
+  ): Promise<void> {
+    for (const endpoint of ['startPoint', 'endPoint'] as const) {
+      const reference = input[endpoint];
+      if (reference === undefined) continue;
+      const point = await manager.getRepository(PointEntity).findOne({
+        where: { id: reference.id },
+        lock: { mode: 'pessimistic_read' },
+      });
+      // Missing IDs are rejected by the FK; an existing ID must match its category.
+      if (point && point.type !== reference.type)
+        throw new RangeError('Point type does not match the registry');
+      route[endpoint === 'startPoint' ? 'startPointId' : 'endPointId'] =
+        reference.id;
     }
   }
 }

@@ -1,4 +1,13 @@
-import { Check, Column, Entity, PrimaryColumn } from 'typeorm';
+import {
+  Check,
+  Column,
+  Entity,
+  JoinColumn,
+  OneToOne,
+  PrimaryColumn,
+} from 'typeorm';
+
+import { PointEntity } from '../points/point.entity';
 
 @Entity('distribution_centers')
 @Check('distribution_centers_name_nonblank', "btrim(name) <> ''")
@@ -8,8 +17,12 @@ import { Check, Column, Entity, PrimaryColumn } from 'typeorm';
   `(latitude IS NULL AND longitude IS NULL) OR (latitude IS NOT NULL AND longitude IS NOT NULL AND latitude BETWEEN -90 AND 90 AND longitude BETWEEN -180 AND 180)`,
 )
 export class DistributionCenterEntity {
-  @PrimaryColumn('uuid', { default: () => 'gen_random_uuid()' })
+  @PrimaryColumn('uuid')
   id!: string;
+
+  @OneToOne(() => PointEntity, { nullable: false, onDelete: 'RESTRICT' })
+  @JoinColumn({ name: 'id' })
+  point!: PointEntity;
 
   @Column('text')
   name!: string;

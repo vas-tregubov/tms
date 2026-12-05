@@ -1,20 +1,17 @@
 ---
 name: architecture-review
-description: "Review TMS architectural changes for dependency boundaries, API contracts, maintainability, and testability."
+description: "Review architectural changes for dependency boundaries, API contracts, maintainability, and testability."
 ---
 
 # Architecture Review
 
 Read and follow `.ai/instructions.md` and the shared review contract in
 `.ai/skills/code-review/SKILL.md`. All repository paths are root-relative.
-Apply the actual TMS stack and relevant project conventions: React/TypeScript,
-Tailwind, FSD, Storybook, Vitest/Playwright, and NestJS/PostgreSQL or current mocks.
-Do not assume planned infrastructure is implemented.
 
 ## Workflow
 
 1. Establish the requested diff, files, or behavior. Limit analysis to relevant
-   scope and affected consumers. Map affected responsibilities, module dependencies, public boundaries, and actual consumers. Check frontend FSD layer direction, same-layer slice coupling, public APIs, reuse, and absence of domain behavior in shared/ui. Compare against existing backend conventions without inventing undocumented architecture.
+   scope and affected consumers. Map affected responsibilities, module dependencies, public boundaries, and actual consumers. Check dependency direction, coupling, public APIs and reuse against the documented project architecture; do not invent additional layers.
 2. Load only applicable references listed below and validate suspected findings
    against existing protections, patterns, and actual behavior.
 3. Use blocker, important, minor severity. Include location, concrete consequence here, supporting evidence, and minimum reasonable adjustment. Do not introduce layers or patterns speculatively.

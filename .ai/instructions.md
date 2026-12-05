@@ -10,8 +10,9 @@ Before making changes, read:
 
 - `README.md`
 - `CONTRIBUTING.md`
-- `docs/code-style/README.md`
-- `docs/domain-model.md`
+
+Read `docs/code-style/README.md` when the task requires code-style conventions,
+and `docs/domain-model.md` when it involves domain concepts or business rules.
 
 For frontend tasks, also read `docs/code-style/frontend.md`.
 For frontend testing changes, follow `docs/testing-strategy/README.md`.
@@ -19,8 +20,32 @@ For backend tasks, also read `docs/code-style/backend.md`.
 For UI / Figma tasks, also read `docs/design-system/README.md` and
 `.ai/skills/figma-to-react/SKILL.md`.
 
+## TMS review context
+
+Canonical skills contain reusable review criteria; this file and the documents
+above supply TMS-specific conventions. When reusing the library elsewhere,
+replace this project context and its document paths, not the review criteria.
+
+- Inspect the actual implementation: React/TypeScript, Tailwind, FSD, Storybook,
+  Vitest/Playwright on the frontend; NestJS/TypeScript, PostgreSQL or current
+  mocks on the backend. Do not assume planned infrastructure already exists.
+- Check FSD layer direction, same-layer slice coupling, slice public APIs and
+  reuse of existing components, utilities, types and styles. Keep domain
+  behavior out of `shared/ui`; follow the backend conventions in the required
+  code-style documentation rather than inventing additional layers.
+- For UI review, reuse the Icons Library and shared icon API. Inspect
+  `frontend/src/shared/assets/icons/` before proposing a placeholder or new SVG.
+  Shared tokens are in `frontend/src/app/styles/theme.css`.
+- For Figma implementation or requested design comparison, use
+  `docs/design-system/README.md` for the TMS Figma source. Check only the requested
+  design and states; report unavailable access as not verified.
+- Verify meaningful reusable UI states in Storybook and application-owned
+  behavior with the relevant existing tests. Do not demand tests solely for
+  coverage, native/framework behavior, Tailwind classes or static markup.
+
 ## Implementation
 
+- Never expose secrets, passwords, tokens or sensitive data in responses or logs.
 - Follow the existing project architecture and conventions.
 - Inspect the existing implementation before changing it.
 - Prefer the simplest solution that satisfies the current requirement (KISS).

@@ -1,6 +1,6 @@
 ---
 name: pr-review
-description: "Review a TMS pull request or diff for compatibility, regressions, scope, reviewability, and clear PR context and verification."
+description: "Review a pull request or diff for compatibility, regressions, scope, reviewability, and clear PR context and verification."
 ---
 
 # Pr Review

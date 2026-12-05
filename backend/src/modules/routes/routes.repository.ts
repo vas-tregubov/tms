@@ -4,6 +4,22 @@ import { DataSource, type EntityManager, type Repository } from 'typeorm';
 import { PointEntity, type PointType } from '../points/point.entity';
 import { RouteEntity, type RouteStatus } from './route.entity';
 
+export class PointTypeMismatchError extends Error {
+  constructor() {
+    super('Point type does not match the registry');
+  }
+}
+
+export class RouteUpdateConflictError extends Error {
+  constructor(readonly code: 'ROUTE_COMPLETED' | 'BUSINESS_RULE_NOT_APPROVED') {
+    super(
+      code === 'ROUTE_COMPLETED'
+        ? 'Completed Routes cannot be updated'
+        : 'Assigned and intransit Route update effects are not approved',
+    );
+  }
+}
+
 // Persistence inputs, not HTTP DTOs. Type must match the global point registry.
 type PointReference = {
   type: PointType;
@@ -112,12 +128,10 @@ export class RoutesRepository {
       });
       if (!route) return null;
       if (route.status === 'completed')
-        throw new Error('Completed Routes cannot be updated');
+        throw new RouteUpdateConflictError('ROUTE_COMPLETED');
       // Assignment effects cannot be approved without the future Trip persistence.
       if (route.status !== 'created')
-        throw new Error(
-          'Assigned and intransit Route update effects are not approved',
-        );
+        throw new RouteUpdateConflictError('BUSINESS_RULE_NOT_APPROVED');
       if (changes.date !== undefined) route.date = changes.date;
       if (changes.startTime !== undefined) route.startTime = changes.startTime;
       if (changes.endTime !== undefined) route.endTime = changes.endTime;
@@ -153,7 +167,7 @@ export class RoutesRepository {
       });
       // Missing IDs are rejected by the FK; an existing ID must match its category.
       if (point && point.type !== reference.type)
-        throw new RangeError('Point type does not match the registry');
+        throw new PointTypeMismatchError();
       route[endpoint === 'startPoint' ? 'startPointId' : 'endPointId'] =
         reference.id;
     }

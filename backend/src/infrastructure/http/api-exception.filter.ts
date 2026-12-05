@@ -9,6 +9,7 @@ import {
 import type { Response } from 'express';
 
 import type { ApiError } from './api-error';
+import { ApiException } from './api.exception';
 import { RequestValidationException } from './request-validation.pipe';
 
 // Recognize only body-parser's known client error types and matching statuses.
@@ -55,6 +56,17 @@ export class ApiExceptionFilter implements ExceptionFilter {
           ? 'HTTP exception'
           : 'unexpected exception';
       this.logger.error(`HTTP request failed: ${category}; status=${status}`);
+    }
+    if (
+      exception instanceof ApiException &&
+      status < HttpStatus.INTERNAL_SERVER_ERROR
+    ) {
+      host
+        .switchToHttp()
+        .getResponse<Response>()
+        .status(status)
+        .json(exception.error);
+      return;
     }
     let body: ApiError;
     switch (status) {

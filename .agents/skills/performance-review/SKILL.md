@@ -1,6 +1,6 @@
 ---
 name: performance-review
-description: "Review TMS changes for evidence-based algorithmic, database, memory, resource, and hot-path performance problems."
+description: "Review changes for evidence-based algorithmic, database, memory, resource, and hot-path performance problems."
 ---
 
 # Performance Review

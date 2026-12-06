@@ -1,12 +1,12 @@
 ---
 name: pr-review
-description: "Review a TMS pull request or diff for compatibility, regressions, scope, reviewability, and clear PR context and verification."
+description: "Review a pull request or diff for compatibility, regressions, scope, reviewability, and clear PR context and verification."
 ---
 
 # PR Review
 
 Read and follow `.ai/instructions.md` and the shared review contract in
-`.ai/skills/code-review/SKILL.md`. Apply relevant TMS stack and conventions.
+`.ai/skills/code-review/SKILL.md`. Use project conventions from those instructions.
 Review-only requests authorize no code edits or external PR mutations.
 
 ## Workflow

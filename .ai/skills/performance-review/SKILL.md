@@ -1,15 +1,12 @@
 ---
 name: performance-review
-description: "Review TMS changes for evidence-based algorithmic, database, memory, resource, and hot-path performance problems."
+description: "Review changes for evidence-based algorithmic, database, memory, resource, and hot-path performance problems."
 ---
 
 # Performance Review
 
 Read and follow `.ai/instructions.md` and the shared review contract in
 `.ai/skills/code-review/SKILL.md`. All repository paths are root-relative.
-Apply the actual TMS stack and relevant project conventions: React/TypeScript,
-Tailwind, FSD, Storybook, Vitest/Playwright, and NestJS/PostgreSQL or current mocks.
-Do not assume planned infrastructure is implemented.
 
 ## Workflow
 
@@ -25,6 +22,11 @@ Do not assume planned infrastructure is implemented.
    Explicitly say no issue found in each reviewed category without findings.
    Mark irrelevant categories not applicable and unavailable evidence not
    verified. Report actual checks, results, and limitations.
+
+For proposed or implemented optimizations, apply the behavior-preservation rules
+in [refactoring-review](../refactoring-review/SKILL.md). Verify equivalence against
+callers and relevant behavioral checks; keep behavior changes separate from
+optimizations and report any unverified equivalence.
 
 ## Reference selection
 

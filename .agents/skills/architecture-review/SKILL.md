@@ -1,6 +1,6 @@
 ---
 name: architecture-review
-description: "Review TMS architectural changes for dependency boundaries, API contracts, maintainability, and testability."
+description: "Review architectural changes for dependency boundaries, API contracts, maintainability, and testability."
 ---
 
 # Architecture Review

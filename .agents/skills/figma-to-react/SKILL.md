@@ -1,6 +1,6 @@
 ---
 name: figma-to-react
-description: Implement or synchronize React components, screens, and UI blocks from existing TMS Figma designs using Figma MCP and project conventions.
+description: Implement or synchronize React components, screens, and UI blocks from existing Figma designs using Figma MCP and project conventions.
 ---
 
 # Figma to React

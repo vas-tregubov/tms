@@ -1,6 +1,6 @@
 ---
 name: code-review
-description: "Review TMS code changes for correctness, regressions, project conventions, UI quality, and relevant security or performance risks."
+description: "Review code changes for correctness, regressions, project conventions, UI quality, and relevant security or performance risks."
 ---
 
 # Code Review
@@ -11,10 +11,9 @@ This contract also applies to specialized review skills that reference it.
 All repository paths are relative to the repository root.
 
 - Read and follow `.ai/instructions.md` and its required project documentation.
-  Use the actual implementation and relevant frontend/backend conventions:
-  React, TypeScript, Tailwind, FSD, Storybook, Vitest and Playwright on the
-  frontend; NestJS/TypeScript and PostgreSQL or current mocks where implemented.
-  Do not assume planned infrastructure or undocumented backend behavior exists.
+  Obtain stack, architecture, tools, design sources and repository paths from
+  those project instructions. Review implemented behavior; do not assume
+  planned infrastructure exists.
 - Establish the requested diff, issue, files, or behavior before reviewing.
   Inspect relevant callers, consumers, tests, and contracts to verify impact;
   do not turn a bounded review into an unrelated repository audit.
@@ -28,10 +27,11 @@ All repository paths are relative to the repository root.
 - Sort findings by severity. Default labels: **blocker** (unsafe to merge or
   broken core behavior), **important** (material correctness or maintenance risk),
   **minor** (limited impact). Specialized security labels may refine these.
-- For every reviewed category without findings, explicitly say **no issue found
-  in the reviewed scope**. Mark irrelevant categories **not applicable** and
-  unavailable evidence **not verified**, with the reason. Do not imply that an
-  uninspected category is safe.
+- Report each review category considered as **checked** (findings or **no issue
+  found in the reviewed scope**, with what was inspected), **not applicable**
+  (why it does not apply), or **not verified** (missing evidence/access and the
+  remaining check). If coverage is partial, identify the unverified portion.
+  Reading a skill alone is not evidence that its checks were performed.
 - Report checks actually run and their results, plus limitations and remaining
   verification needs. Do not invent successful tests or design comparisons.
 
@@ -39,7 +39,8 @@ All repository paths are relative to the repository root.
 
 1. Establish scope and intended behavior from the task or issue and actual diff.
 2. Inspect implementation, consumers, and existing checks before judging changes.
-3. Select applicable categories below. Prioritize correctness and regressions.
+3. Select applicable categories and load the required specialized guidance below.
+   Prioritize material correctness, security risks and regressions.
 4. Validate suspected findings against reachable behavior and project conventions.
    Run relevant existing checks when useful; avoid tests that mirror code.
 5. Return severity-sorted findings, category outcomes, and verification limits.
@@ -49,32 +50,39 @@ All repository paths are relative to the repository root.
 - Scope: task/issue alignment, unrelated changes, and scope creep.
 - Correctness: edge cases, regressions, backward compatibility, public APIs,
   error handling, validation, and affected shared consumers.
-- Architecture: FSD layer direction, slice public APIs, reuse of existing
-  components, utilities, types, and styles; no domain logic in `shared/ui`.
-- UI: semantic HTML, accessibility, keyboard and focus behavior, hover/active/
-  disabled states, existing design tokens rather than duplicated hardcoded
-  shared colors/values. Reuse the existing Icons Library and shared icon API;
-  inspect `frontend/src/shared/assets/icons/` instead of suggesting placeholders
-  or hand-written SVG when an existing icon fits.
-- Design fidelity for frontend UI: use `docs/design-system/README.md` and
-  `.ai/skills/figma-to-react/SKILL.md` for the relevant Figma reference and
-  comparison workflow. Compare only the requested design and states. If Figma
-  access is unavailable, state that fidelity is not verified. Check responsive
-  behavior only when included in scope.
-- Verification: Storybook coverage of meaningful reusable UI states; interaction
-  tests for application-owned logic. Do not demand tests just for coverage,
-  framework/native behavior, Tailwind classes, or obvious static markup.
+- Architecture: responsibility boundaries, dependency direction, public APIs and
+  reuse under the project's documented architecture.
+- Readability: unclear names, duplicated logic, mixed responsibilities and
+  comments that restate code instead of explaining necessary intent.
+- UI, where applicable: semantic HTML, accessibility, keyboard/focus behavior,
+  interaction states, and reuse of existing components, icons and design tokens.
+- Design fidelity: use the project's design sources and applicable workflow for
+  a requested comparison; state unavailable access as not verified. Check
+  responsive behavior only when included in scope.
+- Verification: meaningful behavior and reusable UI states using existing project
+  tools; avoid tests that mirror implementation details.
 - Risk: security and performance concerns supported by the diff; premature
   abstractions and dependencies without a present need.
 
-## Specialized follow-up guidance
+## Required specialized guidance
 
-Recommend a focused skill when evidence warrants deeper review:
+Within the requested review scope, read and apply the matching skill and its
+applicable references before reaching a conclusion in these areas:
 
-- Security-sensitive code: `.ai/skills/security-review/SKILL.md`.
-- Database or performance changes: `.ai/skills/performance-review/SKILL.md`.
-- Architectural changes: `.ai/skills/architecture-review/SKILL.md`.
-- Refactor-focused tasks: `.ai/skills/refactoring-review/SKILL.md`.
+- Security: external inputs, queries/rendering/parsing, authentication,
+  authorization, sensitive data, credentials or dependency changes:
+  `.ai/skills/security-review/SKILL.md`.
+- Performance: algorithms, database access, resource lifetimes, growing data
+  or frequent operations: `.ai/skills/performance-review/SKILL.md`.
+- Architecture: responsibility/dependency boundaries, public contracts or
+  testability: `.ai/skills/architecture-review/SKILL.md`.
+- Refactoring: naming, readability, decomposition or behavior-preserving
+  restructuring: `.ai/skills/refactoring-review/SKILL.md`.
 
-These are workflow recommendations, not automatic orchestration. Keep the
-review within its requested scope.
+Do not load every skill for every review or expand a bounded diff into a full
+repository audit. If required guidance or evidence is unavailable, report the
+area as not verified rather than merely recommending a later review or marking
+it checked. One agent can apply the selected skills sequentially; no delegation
+or orchestrator is required. Reading the shared contract from a specialized
+skill does not require rerunning this entire workflow or reloading guidance
+already read for the same task.

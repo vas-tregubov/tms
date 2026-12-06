@@ -1,15 +1,12 @@
 ---
 name: security-review
-description: "Review security-sensitive TMS changes for exploitable application, authorization, input-handling, dependency, and secret-exposure risks."
+description: "Review security-sensitive changes for exploitable application, authorization, input-handling, dependency, and secret-exposure risks."
 ---
 
 # Security Review
 
 Read and follow `.ai/instructions.md` and the shared review contract in
 `.ai/skills/code-review/SKILL.md`. All repository paths are root-relative.
-Apply the actual TMS stack and relevant project conventions: React/TypeScript,
-Tailwind, FSD, Storybook, Vitest/Playwright, and NestJS/PostgreSQL or current mocks.
-Do not assume planned infrastructure is implemented.
 
 ## Workflow
 

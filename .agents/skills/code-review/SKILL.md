@@ -1,6 +1,6 @@
 ---
 name: code-review
-description: "Review TMS code changes for correctness, regressions, project conventions, UI quality, and relevant security or performance risks."
+description: "Review code changes for correctness, regressions, project conventions, UI quality, and relevant security or performance risks."
 ---
 
 # Code Review

@@ -5,8 +5,12 @@ import { DataSource } from 'typeorm';
 import { createDatabaseOptions } from '../src/infrastructure/database/database.config';
 import { CreateRoutePersistence1795824000000 } from '../src/infrastructure/database/migrations/1795824000000-CreateRoutePersistence';
 import { DistributionCenterEntity } from '../src/modules/distribution-centers/distribution-center.entity';
+import { DistributionCentersRepository } from '../src/modules/distribution-centers/distribution-centers.repository';
 import { LogisticsPointEntity } from '../src/modules/logistics-points/logistics-point.entity';
+import { LogisticsPointsRepository } from '../src/modules/logistics-points/logistics-points.repository';
+import { PointEntity } from '../src/modules/points/point.entity';
 import { RouteEntity } from '../src/modules/routes/route.entity';
+import { UnifyRoutePoints1796428800000 } from '../src/infrastructure/database/migrations/1796428800000-UnifyRoutePoints';
 import {
   type CreateRouteInput,
   RoutesRepository,
@@ -32,12 +36,16 @@ describe('Route persistence (PostgreSQL)', () => {
         options: `-c search_path=${schema},public`,
         application_name: schema,
       },
-      migrations: [CreateRoutePersistence1795824000000],
+      migrations: [
+        CreateRoutePersistence1795824000000,
+        UnifyRoutePoints1796428800000,
+      ],
     });
     await source.initialize();
     await source.query(`CREATE SCHEMA "${schema}"`);
     await source.runMigrations();
     expect(await source.showMigrations()).toBe(false);
+    await source.undoLastMigration();
     await source.undoLastMigration();
     const runner = source.createQueryRunner();
     try {
@@ -61,15 +69,13 @@ describe('Route persistence (PostgreSQL)', () => {
 
   beforeEach(async () => {
     await source.query(
-      `TRUNCATE "${schema}".routes, "${schema}".distribution_centers, "${schema}".logistics_points`,
+      `TRUNCATE "${schema}".routes, "${schema}".distribution_centers, "${schema}".logistics_points, "${schema}".points`,
     );
-    // The same UUID may belong to both independent directories.
-    const id = randomUUID();
-    center = await source
-      .getRepository(DistributionCenterEntity)
-      .save({ id, name: 'Alpha Depot', address: 'Depot address' });
-    point = await source.getRepository(LogisticsPointEntity).save({
-      id,
+    center = await new DistributionCentersRepository(source).create({
+      name: 'Alpha Depot',
+      address: 'Depot address',
+    });
+    point = await new LogisticsPointsRepository(source).create({
       name: 'Beta Point',
       address: 'Point address',
       schedule: 'Daily',
@@ -99,8 +105,14 @@ describe('Route persistence (PostgreSQL)', () => {
     async (startType, endType) => {
       const saved = await routes.create(
         input({
-          startPoint: { type: startType, id: center.id },
-          endPoint: { type: endType, id: point.id },
+          startPoint: {
+            type: startType,
+            id: startType === 'distribution-center' ? center.id : point.id,
+          },
+          endPoint: {
+            type: endType,
+            id: endType === 'distribution-center' ? center.id : point.id,
+          },
         }),
       );
       expect(saved.id).toMatch(/^[0-9a-f-]{36}$/);
@@ -116,12 +128,14 @@ describe('Route persistence (PostgreSQL)', () => {
         comment: 'Original note',
       });
       expect(
-        read?.startDistributionCenter?.name ?? read?.startLogisticsPoint?.name,
+        read?.startPoint.distributionCenter?.name ??
+          read?.startPoint.logisticsPoint?.name,
       ).toBe(
         startType === 'distribution-center' ? 'Alpha Depot' : 'Beta Point',
       );
       expect(
-        read?.endDistributionCenter?.name ?? read?.endLogisticsPoint?.name,
+        read?.endPoint.distributionCenter?.name ??
+          read?.endPoint.logisticsPoint?.name,
       ).toBe(endType === 'distribution-center' ? 'Alpha Depot' : 'Beta Point');
     },
   );
@@ -140,10 +154,8 @@ describe('Route persistence (PostgreSQL)', () => {
       number: saved.number,
       status: 'created',
       date: '2026-11-03',
-      startDistributionCenterId: null,
-      startLogisticsPointId: point.id,
-      endDistributionCenterId: center.id,
-      endLogisticsPointId: null,
+      startPointId: point.id,
+      endPointId: center.id,
       comment: 'Original note',
       startTime: '08:15:00',
       endTime: '11:45:00',
@@ -233,8 +245,8 @@ describe('Route persistence (PostgreSQL)', () => {
       date: saved.date,
       status: 'created',
       comment: 'Original note',
-      startDistributionCenterId: center.id,
-      endLogisticsPointId: point.id,
+      startPointId: center.id,
+      endPointId: point.id,
     });
   });
 
@@ -277,7 +289,7 @@ describe('Route persistence (PostgreSQL)', () => {
     ).rejects.toMatchObject({ driverError: { code: '23503' } });
     expect(await routes.findById(saved.id)).toMatchObject({
       comment: 'Original note',
-      endLogisticsPointId: point.id,
+      endPointId: point.id,
     });
   });
 
@@ -368,8 +380,8 @@ describe('Route persistence (PostgreSQL)', () => {
         ...fixture,
         date: '2026-11-02',
         status: 'created' as const,
-        startDistributionCenterId: center.id,
-        endLogisticsPointId: point.id,
+        startPointId: center.id,
+        endPointId: point.id,
         startTime: '09:00',
         endTime: '10:30',
       })),
@@ -396,23 +408,15 @@ describe('Route persistence (PostgreSQL)', () => {
   });
 
   it.each([
-    { startDistributionCenterId: null, startLogisticsPointId: null },
-    { startDistributionCenterId: 'both', startLogisticsPointId: 'both' },
-    { endDistributionCenterId: null, endLogisticsPointId: null },
-    { endDistributionCenterId: 'both', endLogisticsPointId: 'both' },
     { status: 'unknown' },
     { startTime: '24:00' },
     { endTime: '10:30:01' },
   ])('enforces Route CHECK constraints: %j', async (changes) => {
     const saved = await routes.create(input());
-    const normalized = Object.fromEntries(
-      Object.entries(changes).map(([key, value]) => [
-        key,
-        value === 'both' ? center.id : value,
-      ]),
-    );
     await expect(
-      source.getRepository(RouteEntity).update(saved.id, normalized),
+      source
+        .getRepository(RouteEntity)
+        .update(saved.id, Object.fromEntries(Object.entries(changes))),
     ).rejects.toMatchObject({ driverError: { code: '23514' } });
   });
 
@@ -426,9 +430,12 @@ describe('Route persistence (PostgreSQL)', () => {
     ).rejects.toMatchObject({ driverError: { code: '23505' } });
     await expect(
       source.getRepository(DistributionCenterEntity).delete(center.id),
-    ).rejects.toMatchObject({ driverError: { code: '23503' } });
+    ).rejects.toMatchObject({ driverError: { code: '23514' } });
     await expect(
       source.getRepository(LogisticsPointEntity).delete(point.id),
+    ).rejects.toMatchObject({ driverError: { code: '23514' } });
+    await expect(
+      source.getRepository(PointEntity).delete(center.id),
     ).rejects.toMatchObject({ driverError: { code: '23503' } });
   });
 
@@ -474,9 +481,187 @@ describe('Route persistence (PostgreSQL)', () => {
       status: 'active',
     });
     await expect(
-      source
-        .getRepository(LogisticsPointEntity)
-        .insert({ name: 'No status', address: 'Address', schedule: '' }),
+      new LogisticsPointsRepository(source).create({
+        name: 'No status',
+        address: 'Address',
+        schedule: '',
+        status: undefined!,
+      }),
     ).rejects.toMatchObject({ driverError: { code: '23502' } });
+  });
+
+  it('uses globally distinct point IDs and rejects duplicate registry IDs', async () => {
+    expect(center.id).not.toBe(point.id);
+    expect(
+      await source.getRepository(PointEntity).findOneBy({ id: center.id }),
+    ).toMatchObject({ type: 'distribution-center' });
+    await expect(
+      source
+        .getRepository(PointEntity)
+        .insert({ id: center.id, type: 'logistics-point' }),
+    ).rejects.toMatchObject({ driverError: { code: '23505' } });
+  });
+
+  it('rejects a valid point ID with the wrong type without partial Route writes', async () => {
+    const saved = await routes.create(input());
+    await expect(
+      routes.create(
+        input({ endPoint: { type: 'logistics-point', id: center.id } }),
+      ),
+    ).rejects.toThrow(RangeError);
+    await expect(
+      routes.update(saved.id, {
+        comment: 'Must not persist',
+        endPoint: { type: 'logistics-point', id: center.id },
+      }),
+    ).rejects.toThrow(RangeError);
+    expect((await routes.findAll()).total).toBe(1);
+    expect(await routes.findById(saved.id)).toMatchObject({
+      comment: 'Original note',
+      endPointId: point.id,
+    });
+  });
+
+  it('rejects missing registry references and null endpoints at the database boundary', async () => {
+    const saved = await routes.create(input());
+    await expect(
+      source
+        .getRepository(RouteEntity)
+        .update(saved.id, { startPointId: randomUUID() }),
+    ).rejects.toMatchObject({ driverError: { code: '23503' } });
+    await expect(
+      source.query('UPDATE routes SET end_point_id = NULL WHERE id = $1', [
+        saved.id,
+      ]),
+    ).rejects.toMatchObject({ code: '23502' });
+  });
+
+  it('requires exactly one specialization matching the registry type at commit', async () => {
+    const registry = source.getRepository(PointEntity);
+    const count = await registry.count();
+    await expect(
+      registry.save({ type: 'distribution-center' }),
+    ).rejects.toMatchObject({ driverError: { code: '23514' } });
+    await expect(
+      source.transaction(async (manager) => {
+        const id = randomUUID();
+        await manager
+          .getRepository(PointEntity)
+          .insert({ id, type: 'distribution-center' });
+        await manager.getRepository(LogisticsPointEntity).insert({
+          id,
+          name: 'Wrong category',
+          address: 'Address',
+          schedule: '',
+          status: 'active',
+        });
+      }),
+    ).rejects.toMatchObject({ driverError: { code: '23514' } });
+    await expect(
+      source.getRepository(LogisticsPointEntity).save({
+        id: center.id,
+        name: 'Second specialization',
+        address: 'Address',
+        schedule: '',
+        status: 'active',
+      }),
+    ).rejects.toMatchObject({ driverError: { code: '23514' } });
+    await expect(
+      source.getRepository(DistributionCenterEntity).insert({
+        id: randomUUID(),
+        name: 'Orphan',
+        address: 'Address',
+      }),
+    ).rejects.toMatchObject({ driverError: { code: '23503' } });
+    await expect(
+      registry.update(center.id, { type: 'logistics-point' }),
+    ).rejects.toMatchObject({ driverError: { code: '23514' } });
+    await expect(
+      registry.save({ type: 'unknown' as PointEntity['type'] }),
+    ).rejects.toMatchObject({ driverError: { code: '23514' } });
+    expect(await registry.count()).toBe(count);
+    expect(
+      await source
+        .getRepository(LogisticsPointEntity)
+        .findOneBy({ id: center.id }),
+    ).toBeNull();
+    expect(await registry.findOneBy({ id: center.id })).toMatchObject({
+      type: 'distribution-center',
+    });
+  });
+
+  it('rolls back registry insertion if specialization creation fails', async () => {
+    const count = await source.getRepository(PointEntity).count();
+    await expect(
+      new DistributionCentersRepository(source).create({
+        name: '',
+        address: 'Address',
+      }),
+    ).rejects.toMatchObject({ driverError: { code: '23514' } });
+    await expect(
+      new LogisticsPointsRepository(source).create({
+        name: 'Point',
+        address: 'Address',
+        schedule: '',
+        status: 'active',
+        latitude: 1,
+      }),
+    ).rejects.toMatchObject({ driverError: { code: '23514' } });
+    expect(await source.getRepository(PointEntity).count()).toBe(count);
+    expect(await source.getRepository(DistributionCenterEntity).count()).toBe(
+      1,
+    );
+    expect(await source.getRepository(LogisticsPointEntity).count()).toBe(1);
+  });
+  it.each([
+    ['distribution_centers', false],
+    ['logistics_points', false],
+    ['distribution_centers', true],
+    ['logistics_points', true],
+  ] as const)(
+    'rejects TRUNCATE %s without losing specializations (referenced: %s)',
+    async (table, referenced) => {
+      const saved = referenced ? await routes.create(input()) : null;
+      await expect(
+        source.query(`TRUNCATE "${schema}"."${table}"`),
+      ).rejects.toMatchObject({
+        code: '23514',
+        constraint: 'points_specialization',
+      });
+      expect(await source.getRepository(PointEntity).count()).toBe(2);
+      expect(
+        await source
+          .getRepository(DistributionCenterEntity)
+          .findOneBy({ id: center.id }),
+      ).toMatchObject({ name: 'Alpha Depot' });
+      expect(
+        await source
+          .getRepository(LogisticsPointEntity)
+          .findOneBy({ id: point.id }),
+      ).toMatchObject({ name: 'Beta Point' });
+      if (saved) {
+        const read = await routes.findById(saved.id);
+        expect(read).toMatchObject({
+          id: saved.id,
+          startPointId: center.id,
+          endPointId: point.id,
+        });
+        expect(read?.startPoint.distributionCenter?.id).toBe(center.id);
+        expect(read?.endPoint.logisticsPoint?.id).toBe(point.id);
+      }
+    },
+  );
+
+  it('allows clearing Routes, Points and both specializations together', async () => {
+    await routes.create(input());
+    await source.query(
+      `TRUNCATE "${schema}".routes, "${schema}".distribution_centers, "${schema}".logistics_points, "${schema}".points`,
+    );
+    expect(await source.getRepository(RouteEntity).count()).toBe(0);
+    expect(await source.getRepository(PointEntity).count()).toBe(0);
+    expect(await source.getRepository(DistributionCenterEntity).count()).toBe(
+      0,
+    );
+    expect(await source.getRepository(LogisticsPointEntity).count()).toBe(0);
   });
 });

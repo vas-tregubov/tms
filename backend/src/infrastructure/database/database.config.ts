@@ -6,6 +6,7 @@ import type { DataSourceOptions } from 'typeorm';
 
 import { DistributionCenterEntity } from '../../modules/distribution-centers/distribution-center.entity';
 import { LogisticsPointEntity } from '../../modules/logistics-points/logistics-point.entity';
+import { PointEntity } from '../../modules/points/point.entity';
 import { RouteEntity } from '../../modules/routes/route.entity';
 
 export const readDatabaseOptions = (
@@ -34,7 +35,12 @@ export const readDatabaseOptions = (
     username: required('DB_USER'),
     password: environment.DB_PASSWORD || undefined,
     database: required('DB_NAME'),
-    entities: [DistributionCenterEntity, LogisticsPointEntity, RouteEntity],
+    entities: [
+      PointEntity,
+      DistributionCenterEntity,
+      LogisticsPointEntity,
+      RouteEntity,
+    ],
     migrations: [resolve(__dirname, 'migrations', '*.js')],
     synchronize: false,
     migrationsRun: false,

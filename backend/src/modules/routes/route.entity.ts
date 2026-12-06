@@ -8,20 +8,11 @@ import {
   PrimaryColumn,
 } from 'typeorm';
 
-import { DistributionCenterEntity } from '../distribution-centers/distribution-center.entity';
-import { LogisticsPointEntity } from '../logistics-points/logistics-point.entity';
+import { PointEntity } from '../points/point.entity';
 
 export type RouteStatus = 'created' | 'assigned' | 'intransit' | 'completed';
 
 @Entity('routes')
-@Check(
-  'routes_start_point_xor',
-  '(start_distribution_center_id IS NOT NULL) <> (start_logistics_point_id IS NOT NULL)',
-)
-@Check(
-  'routes_end_point_xor',
-  '(end_distribution_center_id IS NOT NULL) <> (end_logistics_point_id IS NOT NULL)',
-)
 @Check(
   'routes_status',
   "status IN ('created', 'assigned', 'intransit', 'completed')",
@@ -44,51 +35,21 @@ export class RouteEntity {
   @Column('date')
   date!: string;
 
-  @Index('routes_start_dc', {
-    where: 'start_distribution_center_id IS NOT NULL',
-  })
-  @Column('uuid', { name: 'start_distribution_center_id', nullable: true })
-  startDistributionCenterId!: string | null;
+  @Index('routes_start_point')
+  @Column('uuid', { name: 'start_point_id' })
+  startPointId!: string;
 
-  @Index('routes_start_lp', { where: 'start_logistics_point_id IS NOT NULL' })
-  @Column('uuid', { name: 'start_logistics_point_id', nullable: true })
-  startLogisticsPointId!: string | null;
+  @Index('routes_end_point')
+  @Column('uuid', { name: 'end_point_id' })
+  endPointId!: string;
 
-  @Index('routes_end_dc', { where: 'end_distribution_center_id IS NOT NULL' })
-  @Column('uuid', { name: 'end_distribution_center_id', nullable: true })
-  endDistributionCenterId!: string | null;
+  @ManyToOne(() => PointEntity, { nullable: false, onDelete: 'RESTRICT' })
+  @JoinColumn({ name: 'start_point_id' })
+  startPoint!: PointEntity;
 
-  @Index('routes_end_lp', { where: 'end_logistics_point_id IS NOT NULL' })
-  @Column('uuid', { name: 'end_logistics_point_id', nullable: true })
-  endLogisticsPointId!: string | null;
-
-  @ManyToOne(() => DistributionCenterEntity, {
-    nullable: true,
-    onDelete: 'RESTRICT',
-  })
-  @JoinColumn({ name: 'start_distribution_center_id' })
-  startDistributionCenter!: DistributionCenterEntity | null;
-
-  @ManyToOne(() => LogisticsPointEntity, {
-    nullable: true,
-    onDelete: 'RESTRICT',
-  })
-  @JoinColumn({ name: 'start_logistics_point_id' })
-  startLogisticsPoint!: LogisticsPointEntity | null;
-
-  @ManyToOne(() => DistributionCenterEntity, {
-    nullable: true,
-    onDelete: 'RESTRICT',
-  })
-  @JoinColumn({ name: 'end_distribution_center_id' })
-  endDistributionCenter!: DistributionCenterEntity | null;
-
-  @ManyToOne(() => LogisticsPointEntity, {
-    nullable: true,
-    onDelete: 'RESTRICT',
-  })
-  @JoinColumn({ name: 'end_logistics_point_id' })
-  endLogisticsPoint!: LogisticsPointEntity | null;
+  @ManyToOne(() => PointEntity, { nullable: false, onDelete: 'RESTRICT' })
+  @JoinColumn({ name: 'end_point_id' })
+  endPoint!: PointEntity;
 
   @Column('time', { name: 'start_time', precision: 0 })
   startTime!: string;

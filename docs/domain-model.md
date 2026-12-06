@@ -98,8 +98,8 @@ Route `date` is a calendar date. `startTime` and `endTime` are minute-precision
 not departure/arrival times or ETA. Timezone and overnight interpretation remain
 open; no duration or start/end ordering rule is inferred.
 
-Route point IDs belong to independent directories and may overlap. HTTP
-`PointReference` therefore retains `{ type, id }`, with type `distribution-center`
+Route point IDs are globally unique UUIDs from the shared `points` registry. HTTP
+`PointReference` uses `{ type, id }`, with the matching type `distribution-center`
 or `logistics-point`. Current mock commands use internal directory objects, not
 HTTP DTOs; preserve this boundary until transport integration.
 

@@ -13,6 +13,7 @@ import { RouteEntity } from '../src/modules/routes/route.entity';
 import { UnifyRoutePoints1796428800000 } from '../src/infrastructure/database/migrations/1796428800000-UnifyRoutePoints';
 import {
   type CreateRouteInput,
+  PointTypeMismatchError,
   RoutesRepository,
 } from '../src/modules/routes/routes.repository';
 
@@ -508,13 +509,13 @@ describe('Route persistence (PostgreSQL)', () => {
       routes.create(
         input({ endPoint: { type: 'logistics-point', id: center.id } }),
       ),
-    ).rejects.toThrow(RangeError);
+    ).rejects.toThrow(PointTypeMismatchError);
     await expect(
       routes.update(saved.id, {
         comment: 'Must not persist',
         endPoint: { type: 'logistics-point', id: center.id },
       }),
-    ).rejects.toThrow(RangeError);
+    ).rejects.toThrow(PointTypeMismatchError);
     expect((await routes.findAll()).total).toBe(1);
     expect(await routes.findById(saved.id)).toMatchObject({
       comment: 'Original note',

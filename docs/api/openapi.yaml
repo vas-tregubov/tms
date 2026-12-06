@@ -55,16 +55,16 @@ paths:
                 $ref: "#/components/schemas/RouteListResponse"
               example:
                 items:
-                  - id: route-example-1
+                  - id: 33333333-3333-4333-8333-333333333333
                     number: MR-000123
                     date: "2026-11-12"
                     startPoint:
                       type: distribution-center
-                      id: dc-example-1
+                      id: 11111111-1111-4111-8111-111111111111
                       name: Example Distribution Center
                     endPoint:
                       type: logistics-point
-                      id: lp-example-1
+                      id: 22222222-2222-4222-8222-222222222222
                       name: Example Logistics Point
                     startTime: "09:30"
                     endTime: "11:00"
@@ -84,8 +84,8 @@ paths:
       summary: Create a Route
       operationId: createRoute
       description: >-
-        Initial status: created. startPoint/endPoint use global points.id with matching
-        type; unknown references: 400. Times are the endPoint acceptance window; timezone,
+        Initial status: created. Replace example Point UUIDs with existing points.id values
+        of the matching type; unknown references: 400. Times are the endPoint acceptance window; timezone,
         overnight and point-compatibility rules remain pending.
       requestBody:
         required: true
@@ -97,10 +97,10 @@ paths:
               date: "2026-11-12"
               startPoint:
                 type: distribution-center
-                id: dc-example-1
+                id: 11111111-1111-4111-8111-111111111111
               endPoint:
                 type: logistics-point
-                id: lp-example-1
+                id: 22222222-2222-4222-8222-222222222222
               startTime: "09:30"
               endTime: "11:00"
               comment: Use the north unloading gate.
@@ -112,16 +112,16 @@ paths:
               schema:
                 $ref: "#/components/schemas/RouteResponse"
               example:
-                id: route-example-1
+                id: 33333333-3333-4333-8333-333333333333
                 number: MR-000123
                 date: "2026-11-12"
                 startPoint:
                   type: distribution-center
-                  id: dc-example-1
+                  id: 11111111-1111-4111-8111-111111111111
                   name: Example Distribution Center
                 endPoint:
                   type: logistics-point
-                  id: lp-example-1
+                  id: 22222222-2222-4222-8222-222222222222
                   name: Example Logistics Point
                 startTime: "09:30"
                 endTime: "11:00"
@@ -133,7 +133,7 @@ paths:
               schema:
                 type: string
                 format: uri-reference
-              example: /api/routes/route-example-1
+              example: /api/routes/33333333-3333-4333-8333-333333333333
         "400":
           $ref: "#/components/responses/BadRequest"
         "401":
@@ -158,16 +158,16 @@ paths:
               schema:
                 $ref: "#/components/schemas/RouteResponse"
               example:
-                id: route-example-1
+                id: 33333333-3333-4333-8333-333333333333
                 number: MR-000123
                 date: "2026-11-12"
                 startPoint:
                   type: distribution-center
-                  id: dc-example-1
+                  id: 11111111-1111-4111-8111-111111111111
                   name: Example Distribution Center
                 endPoint:
                   type: logistics-point
-                  id: lp-example-1
+                  id: 22222222-2222-4222-8222-222222222222
                   name: Example Logistics Point
                 startTime: "09:30"
                 endTime: "11:00"
@@ -263,19 +263,19 @@ paths:
                 $ref: "#/components/schemas/TripListResponse"
               example:
                 items:
-                  - id: trip-example-1
+                  - id: 44444444-4444-4444-8444-444444444444
                     number: TR-000125
                     date: "2026-11-12"
                     startTime: "08:00"
                     endTime: "18:00"
                     routeCount: 2
                     driver:
-                      id: driver-example-1
+                      id: 66666666-6666-4666-8666-666666666666
                       firstName: Example
                       lastName: Driver
                       middleName: null
                     vehicle:
-                      id: vehicle-example-1
+                      id: 77777777-7777-4777-8777-777777777777
                       registrationNumber: EXAMPLE-01
                     status: assigned
                 total: 1
@@ -310,10 +310,10 @@ paths:
               startTime: "08:00"
               endTime: "18:00"
               routeIds:
-                - route-example-1
-                - route-example-2
-              driverId: driver-example-1
-              vehicleId: vehicle-example-1
+                - 33333333-3333-4333-8333-333333333333
+                - 55555555-5555-4555-8555-555555555555
+              driverId: 66666666-6666-4666-8666-666666666666
+              vehicleId: 77777777-7777-4777-8777-777777777777
               comment: Follow the specified Route order.
       responses:
         "201":
@@ -323,48 +323,48 @@ paths:
               schema:
                 $ref: "#/components/schemas/TripResponse"
               example:
-                id: trip-example-1
+                id: 44444444-4444-4444-8444-444444444444
                 number: TR-000125
                 date: "2026-11-12"
                 startTime: "08:00"
                 endTime: "18:00"
                 routes:
-                  - id: route-example-1
+                  - id: 33333333-3333-4333-8333-333333333333
                     number: MR-000123
                     date: "2026-11-12"
                     startPoint:
                       type: distribution-center
-                      id: dc-example-1
+                      id: 11111111-1111-4111-8111-111111111111
                       name: Example Distribution Center
                     endPoint:
                       type: logistics-point
-                      id: lp-example-1
+                      id: 22222222-2222-4222-8222-222222222222
                       name: Example Logistics Point
                     startTime: "09:30"
                     endTime: "11:00"
                     status: assigned
-                  - id: route-example-2
+                  - id: 55555555-5555-4555-8555-555555555555
                     number: MR-000124
                     date: "2026-11-12"
                     startPoint:
                       type: distribution-center
-                      id: dc-example-1
+                      id: 11111111-1111-4111-8111-111111111111
                       name: Example Distribution Center
                     endPoint:
                       type: logistics-point
-                      id: lp-example-1
+                      id: 22222222-2222-4222-8222-222222222222
                       name: Example Logistics Point
                     startTime: "09:30"
                     endTime: "11:00"
                     status: assigned
                 driver:
-                  id: driver-example-1
+                  id: 66666666-6666-4666-8666-666666666666
                   firstName: Example
                   lastName: Driver
                   middleName: null
                   phone: "+70000000001"
                 vehicle:
-                  id: vehicle-example-1
+                  id: 77777777-7777-4777-8777-777777777777
                   registrationNumber: EXAMPLE-01
                   type: Example van
                   maxWeightKg: 3500
@@ -378,7 +378,7 @@ paths:
               schema:
                 type: string
                 format: uri-reference
-              example: /api/trips/trip-example-1
+              example: /api/trips/44444444-4444-4444-8444-444444444444
         "400":
           $ref: "#/components/responses/BadRequest"
         "401":
@@ -405,48 +405,48 @@ paths:
               schema:
                 $ref: "#/components/schemas/TripResponse"
               example:
-                id: trip-example-1
+                id: 44444444-4444-4444-8444-444444444444
                 number: TR-000125
                 date: "2026-11-12"
                 startTime: "08:00"
                 endTime: "18:00"
                 routes:
-                  - id: route-example-1
+                  - id: 33333333-3333-4333-8333-333333333333
                     number: MR-000123
                     date: "2026-11-12"
                     startPoint:
                       type: distribution-center
-                      id: dc-example-1
+                      id: 11111111-1111-4111-8111-111111111111
                       name: Example Distribution Center
                     endPoint:
                       type: logistics-point
-                      id: lp-example-1
+                      id: 22222222-2222-4222-8222-222222222222
                       name: Example Logistics Point
                     startTime: "09:30"
                     endTime: "11:00"
                     status: assigned
-                  - id: route-example-2
+                  - id: 55555555-5555-4555-8555-555555555555
                     number: MR-000124
                     date: "2026-11-12"
                     startPoint:
                       type: distribution-center
-                      id: dc-example-1
+                      id: 11111111-1111-4111-8111-111111111111
                       name: Example Distribution Center
                     endPoint:
                       type: logistics-point
-                      id: lp-example-1
+                      id: 22222222-2222-4222-8222-222222222222
                       name: Example Logistics Point
                     startTime: "09:30"
                     endTime: "11:00"
                     status: assigned
                 driver:
-                  id: driver-example-1
+                  id: 66666666-6666-4666-8666-666666666666
                   firstName: Example
                   lastName: Driver
                   middleName: null
                   phone: "+70000000001"
                 vehicle:
-                  id: vehicle-example-1
+                  id: 77777777-7777-4777-8777-777777777777
                   registrationNumber: EXAMPLE-01
                   type: Example van
                   maxWeightKg: 3500
@@ -545,7 +545,7 @@ paths:
                 $ref: "#/components/schemas/DriverListResponse"
               example:
                 items:
-                  - id: driver-example-1
+                  - id: 66666666-6666-4666-8666-666666666666
                     firstName: Example
                     lastName: Driver
                     middleName: null
@@ -586,7 +586,7 @@ paths:
               schema:
                 $ref: "#/components/schemas/DriverResponse"
               example:
-                id: driver-example-1
+                id: 66666666-6666-4666-8666-666666666666
                 firstName: Example
                 lastName: Driver
                 middleName: null
@@ -597,7 +597,7 @@ paths:
               schema:
                 type: string
                 format: uri-reference
-              example: /api/drivers/driver-example-1
+              example: /api/drivers/66666666-6666-4666-8666-666666666666
         "400":
           $ref: "#/components/responses/BadRequest"
         "401":
@@ -622,7 +622,7 @@ paths:
               schema:
                 $ref: "#/components/schemas/DriverResponse"
               example:
-                id: driver-example-1
+                id: 66666666-6666-4666-8666-666666666666
                 firstName: Example
                 lastName: Driver
                 middleName: null
@@ -712,7 +712,7 @@ paths:
                 $ref: "#/components/schemas/VehicleListResponse"
               example:
                 items:
-                  - id: vehicle-example-1
+                  - id: 77777777-7777-4777-8777-777777777777
                     registrationNumber: EXAMPLE-01
                     type: Example van
                     maxWeightKg: 3500
@@ -755,7 +755,7 @@ paths:
               schema:
                 $ref: "#/components/schemas/VehicleResponse"
               example:
-                id: vehicle-example-1
+                id: 77777777-7777-4777-8777-777777777777
                 registrationNumber: EXAMPLE-01
                 type: Example van
                 maxWeightKg: 3500
@@ -767,7 +767,7 @@ paths:
               schema:
                 type: string
                 format: uri-reference
-              example: /api/vehicles/vehicle-example-1
+              example: /api/vehicles/77777777-7777-4777-8777-777777777777
         "400":
           $ref: "#/components/responses/BadRequest"
         "401":
@@ -792,7 +792,7 @@ paths:
               schema:
                 $ref: "#/components/schemas/VehicleResponse"
               example:
-                id: vehicle-example-1
+                id: 77777777-7777-4777-8777-777777777777
                 registrationNumber: EXAMPLE-01
                 type: Example van
                 maxWeightKg: 3500
@@ -881,7 +881,7 @@ paths:
                 $ref: "#/components/schemas/DistributionCenterListResponse"
               example:
                 items:
-                  - id: dc-example-1
+                  - id: 11111111-1111-4111-8111-111111111111
                     name: Example Distribution Center
                     address: Example warehouse address
                     latitude: null
@@ -922,7 +922,7 @@ paths:
               schema:
                 $ref: "#/components/schemas/DistributionCenterResponse"
               example:
-                id: dc-example-1
+                id: 11111111-1111-4111-8111-111111111111
                 name: Example Distribution Center
                 address: Example warehouse address
                 latitude: null
@@ -933,7 +933,7 @@ paths:
               schema:
                 type: string
                 format: uri-reference
-              example: /api/distribution-centers/dc-example-1
+              example: /api/distribution-centers/11111111-1111-4111-8111-111111111111
         "400":
           $ref: "#/components/responses/BadRequest"
         "401":
@@ -958,7 +958,7 @@ paths:
               schema:
                 $ref: "#/components/schemas/DistributionCenterResponse"
               example:
-                id: dc-example-1
+                id: 11111111-1111-4111-8111-111111111111
                 name: Example Distribution Center
                 address: Example warehouse address
                 latitude: null
@@ -1046,7 +1046,7 @@ paths:
                 $ref: "#/components/schemas/LogisticsPointListResponse"
               example:
                 items:
-                  - id: lp-example-1
+                  - id: 22222222-2222-4222-8222-222222222222
                     name: Example Logistics Point
                     address: Example delivery address
                     latitude: 55.7558
@@ -1091,7 +1091,7 @@ paths:
               schema:
                 $ref: "#/components/schemas/LogisticsPointResponse"
               example:
-                id: lp-example-1
+                id: 22222222-2222-4222-8222-222222222222
                 name: Example Logistics Point
                 address: Example delivery address
                 latitude: 55.7558
@@ -1104,7 +1104,7 @@ paths:
               schema:
                 type: string
                 format: uri-reference
-              example: /api/logistics-points/lp-example-1
+              example: /api/logistics-points/22222222-2222-4222-8222-222222222222
         "400":
           $ref: "#/components/responses/BadRequest"
         "401":
@@ -1129,7 +1129,7 @@ paths:
               schema:
                 $ref: "#/components/schemas/LogisticsPointResponse"
               example:
-                id: lp-example-1
+                id: 22222222-2222-4222-8222-222222222222
                 name: Example Logistics Point
                 address: Example delivery address
                 latitude: 55.7558
@@ -1465,7 +1465,7 @@ components:
       schema:
         type: string
         minLength: 1
-      example: record-example-1
+      example: 33333333-3333-4333-8333-333333333333
     Page:
       name: page
       in: query
@@ -1610,7 +1610,7 @@ components:
           type: string
           minLength: 1
           readOnly: true
-          example: record-example-1
+          example: 33333333-3333-4333-8333-333333333333
         number:
           type: string
           description: Server-generated business number, independent of id.
@@ -1659,7 +1659,7 @@ components:
           type: string
           minLength: 1
           readOnly: true
-          example: record-example-1
+          example: 33333333-3333-4333-8333-333333333333
         number:
           type: string
           description: Server-generated business number, independent of id.
@@ -1898,7 +1898,7 @@ components:
           type: string
           minLength: 1
           readOnly: true
-          example: record-example-1
+          example: 44444444-4444-4444-8444-444444444444
         number:
           type: string
           description: Server-generated business number, independent of id.
@@ -1949,7 +1949,7 @@ components:
           type: string
           minLength: 1
           readOnly: true
-          example: record-example-1
+          example: 44444444-4444-4444-8444-444444444444
         number:
           type: string
           description: Server-generated business number, independent of id.
@@ -2131,7 +2131,7 @@ components:
           type: string
           minLength: 1
           readOnly: true
-          example: record-example-1
+          example: 66666666-6666-4666-8666-666666666666
         firstName:
           type: string
           minLength: 1
@@ -2156,7 +2156,7 @@ components:
           type: string
           minLength: 1
           readOnly: true
-          example: record-example-1
+          example: 66666666-6666-4666-8666-666666666666
         firstName:
           type: string
           minLength: 1
@@ -2258,7 +2258,7 @@ components:
           type: string
           minLength: 1
           readOnly: true
-          example: record-example-1
+          example: 77777777-7777-4777-8777-777777777777
         registrationNumber:
           type: string
     VehicleResponse:
@@ -2276,7 +2276,7 @@ components:
           type: string
           minLength: 1
           readOnly: true
-          example: record-example-1
+          example: 77777777-7777-4777-8777-777777777777
         registrationNumber:
           type: string
           description: Normalization and uniqueness rules remain pending.
@@ -2426,7 +2426,7 @@ components:
           type: string
           minLength: 1
           readOnly: true
-          example: record-example-1
+          example: 11111111-1111-4111-8111-111111111111
         name:
           type: string
           minLength: 1
@@ -2611,7 +2611,7 @@ components:
           type: string
           minLength: 1
           readOnly: true
-          example: record-example-1
+          example: 22222222-2222-4222-8222-222222222222
         name:
           type: string
           minLength: 1
@@ -2718,7 +2718,7 @@ components:
           type: string
           minLength: 1
           readOnly: true
-          example: record-example-1
+          example: 11111111-1111-4111-8111-111111111111
         name:
           type: string
 

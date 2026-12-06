@@ -143,6 +143,29 @@ describe('Point registry migration (PostgreSQL)', () => {
     expect(await source.showMigrations()).toBe(false);
   });
 
+  it('can revert a previously applied version without TRUNCATE protection', async () => {
+    await source.runMigrations();
+    // Reproduce the objects present before the migration body was corrected.
+    await source.query(`
+      DROP TRIGGER distribution_centers_truncate_specialization ON distribution_centers;
+      DROP TRIGGER logistics_points_truncate_specialization ON logistics_points;
+      DROP FUNCTION check_truncated_point_specializations();
+    `);
+    await source.undoLastMigration();
+    const runner = source.createQueryRunner();
+    try {
+      expect(await runner.hasTable(`${schema}.points`)).toBe(false);
+      expect(
+        await runner.hasColumn(
+          `${schema}.routes`,
+          'start_distribution_center_id',
+        ),
+      ).toBe(true);
+    } finally {
+      await runner.release();
+    }
+  });
+
   it('fails atomically on overlapping directory UUIDs without reassigning any Route', async () => {
     const id = randomUUID();
     await source.query(

@@ -130,12 +130,10 @@ erDiagram
 - `points.id` is the global point identity. `points.type` is restricted to
   `distribution-center` or `logistics-point`. Each point must have exactly one
   specialized row in the matching table, using the same ID.
-- Shared PK/FKs prevent duplicate rows within each specialized table and orphan
-  specialized rows. They do not alone enforce type matching, exclusion between
-  the two specialized tables, or the existence of a specialized row for every
-  registry row. These required cross-table invariants cannot be expressed by
-  the diagram's cardinalities alone; their enforcement needs agreement before
-  SQL implementation. No additional enforcement mechanism is selected here.
+- Shared PK/FKs prevent duplicate and orphan specialized rows. Deferred constraint
+  triggers enforce exactly one specialization matching `points.type` at commit.
+  Statement-level TRUNCATE triggers reject missing specializations; related
+  tables may be cleared together in one consistent TRUNCATE operation.
 - Each Route has non-null `start_point_id` and `end_point_id` FKs to `points.id`.
   Either endpoint may be either point type; Routes do not store the point type
   or reference specialized tables directly.

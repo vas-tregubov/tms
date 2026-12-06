@@ -59,6 +59,27 @@ export class UnifyRoutePoints1796428800000 implements MigrationInterface {
         END LOOP;
         RETURN NULL;
       END $$;
+      -- AFTER runs after all tables in a multi-table TRUNCATE have been cleared.
+      CREATE FUNCTION check_truncated_point_specializations() RETURNS trigger LANGUAGE plpgsql
+        SET search_path FROM CURRENT AS $$
+      BEGIN
+        IF EXISTS (
+          SELECT 1 FROM points p
+          WHERE (p.type = 'distribution-center' AND NOT EXISTS (
+            SELECT 1 FROM distribution_centers dc WHERE dc.id = p.id
+          )) OR (p.type = 'logistics-point' AND NOT EXISTS (
+            SELECT 1 FROM logistics_points lp WHERE lp.id = p.id
+          ))
+        ) THEN
+          RAISE EXCEPTION 'TRUNCATE would leave a Point without its specialization'
+            USING ERRCODE = '23514', CONSTRAINT = 'points_specialization';
+        END IF;
+        RETURN NULL;
+      END $$;
+      CREATE TRIGGER distribution_centers_truncate_specialization AFTER TRUNCATE ON distribution_centers
+        FOR EACH STATEMENT EXECUTE FUNCTION check_truncated_point_specializations();
+      CREATE TRIGGER logistics_points_truncate_specialization AFTER TRUNCATE ON logistics_points
+        FOR EACH STATEMENT EXECUTE FUNCTION check_truncated_point_specializations();
       CREATE CONSTRAINT TRIGGER points_specialization AFTER INSERT OR UPDATE OR DELETE ON points
         DEFERRABLE INITIALLY DEFERRED FOR EACH ROW EXECUTE FUNCTION check_point_specialization();
       CREATE CONSTRAINT TRIGGER distribution_centers_specialization AFTER INSERT OR UPDATE OR DELETE ON distribution_centers
@@ -89,6 +110,10 @@ export class UnifyRoutePoints1796428800000 implements MigrationInterface {
       CREATE INDEX routes_start_lp ON routes(start_logistics_point_id) WHERE start_logistics_point_id IS NOT NULL;
       CREATE INDEX routes_end_dc ON routes(end_distribution_center_id) WHERE end_distribution_center_id IS NOT NULL;
       CREATE INDEX routes_end_lp ON routes(end_logistics_point_id) WHERE end_logistics_point_id IS NOT NULL;
+      -- Also allow reverting a local database that ran the earlier migration body.
+      DROP TRIGGER IF EXISTS distribution_centers_truncate_specialization ON distribution_centers;
+      DROP TRIGGER IF EXISTS logistics_points_truncate_specialization ON logistics_points;
+      DROP FUNCTION IF EXISTS check_truncated_point_specializations();
       DROP TRIGGER points_specialization ON points;
       DROP TRIGGER distribution_centers_specialization ON distribution_centers;
       DROP TRIGGER logistics_points_specialization ON logistics_points;

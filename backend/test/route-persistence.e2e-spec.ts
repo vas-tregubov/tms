@@ -613,4 +613,55 @@ describe('Route persistence (PostgreSQL)', () => {
     );
     expect(await source.getRepository(LogisticsPointEntity).count()).toBe(1);
   });
+  it.each([
+    ['distribution_centers', false],
+    ['logistics_points', false],
+    ['distribution_centers', true],
+    ['logistics_points', true],
+  ] as const)(
+    'rejects TRUNCATE %s without losing specializations (referenced: %s)',
+    async (table, referenced) => {
+      const saved = referenced ? await routes.create(input()) : null;
+      await expect(
+        source.query(`TRUNCATE "${schema}"."${table}"`),
+      ).rejects.toMatchObject({
+        code: '23514',
+        constraint: 'points_specialization',
+      });
+      expect(await source.getRepository(PointEntity).count()).toBe(2);
+      expect(
+        await source
+          .getRepository(DistributionCenterEntity)
+          .findOneBy({ id: center.id }),
+      ).toMatchObject({ name: 'Alpha Depot' });
+      expect(
+        await source
+          .getRepository(LogisticsPointEntity)
+          .findOneBy({ id: point.id }),
+      ).toMatchObject({ name: 'Beta Point' });
+      if (saved) {
+        const read = await routes.findById(saved.id);
+        expect(read).toMatchObject({
+          id: saved.id,
+          startPointId: center.id,
+          endPointId: point.id,
+        });
+        expect(read?.startPoint.distributionCenter?.id).toBe(center.id);
+        expect(read?.endPoint.logisticsPoint?.id).toBe(point.id);
+      }
+    },
+  );
+
+  it('allows clearing Routes, Points and both specializations together', async () => {
+    await routes.create(input());
+    await source.query(
+      `TRUNCATE "${schema}".routes, "${schema}".distribution_centers, "${schema}".logistics_points, "${schema}".points`,
+    );
+    expect(await source.getRepository(RouteEntity).count()).toBe(0);
+    expect(await source.getRepository(PointEntity).count()).toBe(0);
+    expect(await source.getRepository(DistributionCenterEntity).count()).toBe(
+      0,
+    );
+    expect(await source.getRepository(LogisticsPointEntity).count()).toBe(0);
+  });
 });

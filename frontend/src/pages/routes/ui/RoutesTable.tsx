@@ -1,7 +1,7 @@
 import { Link, useLocation, useNavigate } from 'react-router'
 
 import {
-  type Route,
+  type RouteSummary,
   ROUTE_STATUS_OPTIONS,
   RouteTimeHelp,
 } from '@/entities/route'
@@ -11,7 +11,7 @@ import StatusBadge from '@/shared/ui/status-badge'
 import Table, { TableCell, TableRow } from '@/shared/ui/table'
 
 type RoutesTableProps = {
-  routes: Route[]
+  routes: RouteSummary[]
 }
 
 const RoutesTable = ({ routes }: RoutesTableProps) => {

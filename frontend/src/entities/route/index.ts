@@ -1,6 +1,7 @@
 export type { Route, RouteStatus } from './model/types'
 export {
   useGetRoutesQuery,
+  useGetMockRoutesQuery,
   useGetRoutePointsQuery,
   useCreateRouteMutation,
   useUpdateRouteMutation,

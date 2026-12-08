@@ -1,6 +1,6 @@
 import { useState } from 'react'
 
-import { getRouteStatusOption, useGetRoutesQuery } from '@/entities/route'
+import { getRouteStatusOption, useGetMockRoutesQuery } from '@/entities/route'
 
 import Button from '@/shared/ui/button'
 import DateRange from '@/shared/ui/date-range'
@@ -18,7 +18,7 @@ type RouteSelectorProps = {
   onAdd: (ids: string[]) => void
 }
 const RouteSelector = ({ addedIds, onClose, onAdd }: RouteSelectorProps) => {
-  const query = useGetRoutesQuery()
+  const query = useGetMockRoutesQuery()
   const [selected, setSelected] = useState<string[]>([])
   const [search, setSearch] = useState('')
   const [startDate, setStartDate] = useState('')

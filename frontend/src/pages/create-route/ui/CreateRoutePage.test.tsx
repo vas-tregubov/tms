@@ -72,11 +72,48 @@ afterAll(() => {
 })
 
 beforeEach(() => {
+  // The HTTP List remains independent of the still-mocked Details/Create/Edit.
+  const items = getMockRoutes().map((route) => ({
+    ...route,
+    startPoint: {
+      id: route.startPoint.id,
+      name: route.startPoint.name,
+      type:
+        'schedule' in route.startPoint
+          ? 'logistics-point'
+          : 'distribution-center',
+    },
+    endPoint: {
+      id: route.endPoint.id,
+      name: route.endPoint.name,
+      type:
+        'schedule' in route.endPoint
+          ? 'logistics-point'
+          : 'distribution-center',
+    },
+  }))
+  vi.stubGlobal(
+    'fetch',
+    vi.fn(async (input: Request) => {
+      const params = new URL(input.url).searchParams
+      const search = params.get('search')?.toLowerCase() ?? ''
+      const filtered = items.filter((route) =>
+        route.number.toLowerCase().includes(search),
+      )
+      return Response.json({
+        items: filtered,
+        total: filtered.length,
+        page: 1,
+        limit: 5,
+      })
+    }),
+  )
   vi.mocked(useCreateRouteMutation).mockImplementation(
     actual.useCreateRouteMutation,
   )
 })
 afterEach(() => {
+  vi.unstubAllGlobals()
   cleanup()
   store.dispatch(baseApi.util.resetApiState())
   store.dispatch(resetCreateRoute())
@@ -241,11 +278,10 @@ it.each(['Открыть маршрут', 'К списку маршрутов'])
       expect(screen.getByRole('button', { name: 'Редактировать' })).toBeTruthy()
     } else {
       const table = await screen.findByRole('table', { name: 'Маршруты' })
-      const link = within(table).getByRole('link', { name: created.number })
-      expect(link.getAttribute('href')).toBe(
-        `/routes/${encodeURIComponent(created.id)}`,
-      )
-      expect(within(link.closest('tr')!).getByText('10.11.2026')).toBeTruthy()
+      expect(
+        within(table).queryByRole('link', { name: created.number }),
+      ).toBeNull()
+      expect(screen.getByLabelText('Текущий URL').textContent).toBe('/routes')
     }
     expect(getMockRoutes()).toHaveLength(originalIds.size + 1)
   },

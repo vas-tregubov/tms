@@ -1,7 +1,7 @@
 import { useEffect, useId, useRef, useState } from 'react'
 
 import { type Driver, formatDriverName } from '@/entities/driver'
-import { useGetRoutesQuery } from '@/entities/route'
+import { useGetMockRoutesQuery } from '@/entities/route'
 import { getTripStatusOption, type Trip } from '@/entities/trip'
 import type { Vehicle } from '@/entities/vehicle'
 
@@ -48,7 +48,7 @@ const CreateTripForm = ({
   const [errors, setErrors] = useState<TripDraftErrors>({})
   const [isSelectorOpen, setIsSelectorOpen] = useState(false)
   const [isSaved, setIsSaved] = useState(false)
-  const routes = useGetRoutesQuery()
+  const routes = useGetMockRoutesQuery()
   const [createTrip, mutation] = useCreateTripMutation()
   const pending = useRef(false)
   const focusError = useRef(false)

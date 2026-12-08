@@ -34,7 +34,7 @@ export const saveTripWithRoutes = (input: CreateTripInput): Trip => {
 }
 
 const createTripApi = baseApi
-  .enhanceEndpoints({ addTagTypes: ['Trip', 'Route'] })
+  .enhanceEndpoints({ addTagTypes: ['Trip', 'MockRoute'] })
   .injectEndpoints({
     endpoints: (build) => ({
       createTrip: build.mutation<Trip, CreateTripInput>({
@@ -58,7 +58,7 @@ const createTripApi = baseApi
             }
           }
         },
-        invalidatesTags: (result) => (result ? ['Trip', 'Route'] : []),
+        invalidatesTags: (result) => (result ? ['Trip', 'MockRoute'] : []),
       }),
     }),
   })

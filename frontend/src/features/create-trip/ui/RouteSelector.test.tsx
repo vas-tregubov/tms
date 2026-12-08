@@ -1,13 +1,13 @@
 import { fireEvent, render, screen, within } from '@testing-library/react'
 import { afterAll, beforeAll, beforeEach, expect, it, vi } from 'vitest'
 
-import { type Route, useGetRoutesQuery } from '@/entities/route'
+import { type Route, useGetMockRoutesQuery } from '@/entities/route'
 
 import RouteSelector from './RouteSelector'
 
 vi.mock('@/entities/route', async (importOriginal) => ({
   ...(await importOriginal<typeof import('@/entities/route')>()),
-  useGetRoutesQuery: vi.fn(),
+  useGetMockRoutesQuery: vi.fn(),
 }))
 const methods = ['showModal', 'close'] as const
 const originals = methods.map((name) =>
@@ -44,13 +44,13 @@ const data: Route[] = (
   status,
 }))
 beforeEach(() =>
-  vi.mocked(useGetRoutesQuery).mockReturnValue({
+  vi.mocked(useGetMockRoutesQuery).mockReturnValue({
     data,
     isLoading: false,
     isFetching: false,
     isError: false,
     refetch: vi.fn(),
-  } as ReturnType<typeof useGetRoutesQuery>),
+  } as ReturnType<typeof useGetMockRoutesQuery>),
 )
 it('hides unrelated assigned/intransit/completed Routes and keeps added created Routes disabled', () => {
   render(
@@ -127,7 +127,7 @@ it('rejects a selected Route that becomes assigned after the query refreshes', (
   expect(screen.getByText('Выбрано: 1')).toBeTruthy()
   expect(onAdd).not.toHaveBeenCalled()
 
-  vi.mocked(useGetRoutesQuery).mockReturnValue({
+  vi.mocked(useGetMockRoutesQuery).mockReturnValue({
     data: data.map((route) =>
       route.id === 'route-0' ? { ...route, status: 'assigned' } : route,
     ),
@@ -135,7 +135,7 @@ it('rejects a selected Route that becomes assigned after the query refreshes', (
     isFetching: false,
     isError: false,
     refetch: vi.fn(),
-  } as ReturnType<typeof useGetRoutesQuery>)
+  } as ReturnType<typeof useGetMockRoutesQuery>)
   view.rerender(<RouteSelector addedIds={[]} onClose={vi.fn()} onAdd={onAdd} />)
   expect(
     screen.queryByRole('checkbox', { name: 'Выбрать MR-900000' }),
@@ -153,13 +153,13 @@ it('rejects a selected Route that becomes assigned after the query refreshes', (
 it('shows a Routes loading error and retries through the query refetch', () => {
   const refetch = vi.fn()
   const onAdd = vi.fn()
-  vi.mocked(useGetRoutesQuery).mockReturnValue({
+  vi.mocked(useGetMockRoutesQuery).mockReturnValue({
     data: undefined,
     isLoading: false,
     isFetching: false,
     isError: true,
     refetch,
-  } as ReturnType<typeof useGetRoutesQuery>)
+  } as ReturnType<typeof useGetMockRoutesQuery>)
   render(<RouteSelector addedIds={[]} onClose={vi.fn()} onAdd={onAdd} />)
 
   expect(screen.getByRole('alert').textContent).toContain(

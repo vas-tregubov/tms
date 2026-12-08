@@ -23,3 +23,17 @@ export { default as RouteTimeHelp } from './ui/RouteTimeHelp'
 
 // Temporary mock use-case boundary, not for UI consumers.
 export { prepareMockRouteAssignment } from './api/mockRouteSource'
+
+export type {
+  CreateRouteRequest,
+  PointReference,
+  PointSummary,
+  PointType,
+  RouteListParams,
+  RouteListResponse,
+  RouteResponse,
+  RouteStatusHistoryItem,
+  RouteStatusHistoryListResponse,
+  RouteSummary,
+  UpdateRouteRequest,
+} from './api/httpTypes'

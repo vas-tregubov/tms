@@ -1,13 +1,9 @@
-import type { Route, RouteStatus } from '../model/types'
+import type { Route } from '../model/types'
+import type { RouteStatusHistoryItem } from './httpTypes'
 
-// Read-only status history DTO, independent of timeline presentation.
-export type RouteStatusRecord = {
-  status: RouteStatus
-  occurredAt: string
-  author: string
-  comment?: string | null
-}
+export type RouteStatusRecord = RouteStatusHistoryItem
 
+// Existing mock commands accept complete directory objects, not HTTP references.
 export type RouteEditableFields = Pick<
   Route,
   'date' | 'startPoint' | 'endPoint' | 'startTime' | 'endTime' | 'comment'

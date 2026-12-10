@@ -10,6 +10,7 @@ export type TripStatusRecord = {
 
 export type CreateTripInput = {
   date: string
+  endDate: string
   startTime: string
   endTime: string
   routeIds: string[]

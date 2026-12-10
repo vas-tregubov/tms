@@ -1,7 +1,7 @@
 import { useEffect, useId, useRef, useState } from 'react'
 
 import { type Driver, formatDriverName } from '@/entities/driver'
-import { useGetMockRoutesQuery } from '@/entities/route'
+import { useGetRoutesByIdsQuery } from '@/entities/route'
 import { getTripStatusOption, type Trip } from '@/entities/trip'
 import type { Vehicle } from '@/entities/vehicle'
 
@@ -30,6 +30,7 @@ type CreateTripFormProps = {
 }
 const emptyDraft: TripDraft = {
   date: '',
+  endDate: '',
   startTime: '',
   endTime: '',
   routeIds: [],
@@ -48,16 +49,24 @@ const CreateTripForm = ({
   const [errors, setErrors] = useState<TripDraftErrors>({})
   const [isSelectorOpen, setIsSelectorOpen] = useState(false)
   const [isSaved, setIsSaved] = useState(false)
-  const routes = useGetMockRoutesQuery()
+  const routes = useGetRoutesByIdsQuery(draft.routeIds)
   const [createTrip, mutation] = useCreateTripMutation()
   const pending = useRef(false)
   const focusError = useRef(false)
   const formId = useId()
   const initialStatus = getTripStatusOption('assigned')!
   const disabled = mutation.isLoading || isSaved
-  const selectedRoutes = draft.routeIds.flatMap(
-    (id) => routes.data?.find((route) => route.id === id) ?? [],
-  )
+  const selectedRoutes = routes.currentData ?? []
+  const saveError =
+    mutation.error && 'code' in mutation.error ? mutation.error.code : undefined
+  const saveErrorMessage =
+    saveError === 'ROUTE_ALREADY_ASSIGNED'
+      ? 'Один из маршрутов уже закреплён за другим рейсом. Удалите недоступный маршрут и проверьте выбор.'
+      : saveError === 'DRIVER_BUSY'
+        ? 'Водитель занят в выбранном интервале. Измените водителя или время рейса.'
+        : saveError === 'VEHICLE_BUSY'
+          ? 'Транспортное средство занято в выбранном интервале. Измените машину или время рейса.'
+          : 'Не удалось сохранить рейс. Проверьте данные и соединение, затем повторите попытку.'
   useEffect(() => {
     if (focusError.current) {
       const field = Object.entries(errors).find(([, message]) => message)?.[0]
@@ -67,7 +76,14 @@ const CreateTripForm = ({
   }, [errors, formId])
   const change = (field: keyof TripDraft, value: string) => {
     if (mutation.isError) mutation.reset()
-    setDraft((previous) => ({ ...previous, [field]: value }))
+    setDraft((previous) => ({
+      ...previous,
+      [field]: value,
+      ...(field === 'date' &&
+      (!previous.endDate || previous.endDate === previous.date)
+        ? { endDate: value }
+        : {}),
+    }))
     setErrors((previous) => ({ ...previous, [field]: undefined }))
   }
   return (
@@ -89,8 +105,32 @@ const CreateTripForm = ({
               setIsSaved(true)
               onCreated(trip)
             })
-            .catch(() => {
-              /* Mutation error is rendered below; draft remains intact. */
+            .catch((error: unknown) => {
+              // Keep the draft and point server validation to the existing inputs.
+              if (
+                error &&
+                typeof error === 'object' &&
+                'details' in error &&
+                Array.isArray(error.details)
+              ) {
+                const fields: Record<string, keyof TripDraft> = {
+                  startsAt: 'date',
+                  endsAt: 'endDate',
+                  routeIds: 'routeIds',
+                  driverId: 'driverId',
+                  vehicleId: 'vehicleId',
+                }
+                const errors: TripDraftErrors = {}
+                for (const detail of error.details as {
+                  field: string
+                  message: string
+                }[]) {
+                  const field = fields[detail.field.replace(/\[.*$/, '')]
+                  if (field) errors[field] = 'Проверьте значение поля'
+                }
+                focusError.current = true
+                setErrors(errors)
+              }
             })
             .finally(() => {
               pending.current = false
@@ -104,7 +144,10 @@ const CreateTripForm = ({
           <h2 id="trip-basics-title" className="mb-4 text-base font-semibold">
             Основные данные
           </h2>
-          <div className="grid grid-cols-4 items-start gap-4">
+          <p className="mb-4 text-sm text-muted">
+            Время указано по Москве (UTC+03:00).
+          </p>
+          <div className="grid grid-cols-5 items-start gap-4">
             <DateInput
               id={`${formId}-date`}
               label="Дата рейса"
@@ -112,6 +155,14 @@ const CreateTripForm = ({
               disabled={disabled}
               error={errors.date}
               onChange={(event) => change('date', event.target.value)}
+            />
+            <DateInput
+              id={`${formId}-endDate`}
+              label="Дата окончания"
+              value={draft.endDate}
+              disabled={disabled}
+              error={errors.endDate}
+              onChange={(event) => change('endDate', event.target.value)}
             />
             <Input
               type="time"
@@ -165,6 +216,14 @@ const CreateTripForm = ({
             <div role="alert">
               Не удалось загрузить маршруты.{' '}
               <Button onClick={() => routes.refetch()}>Повторить</Button>
+              <Button
+                variant="secondary"
+                onClick={() =>
+                  setDraft((previous) => ({ ...previous, routeIds: [] }))
+                }
+              >
+                Очистить выбранные маршруты
+              </Button>
             </div>
           ) : (
             <DraftRoutes
@@ -250,9 +309,7 @@ const CreateTripForm = ({
         </section>
         {mutation.isError && (
           <p role="alert" className="text-sm text-danger">
-            {mutation.error && 'message' in mutation.error
-              ? mutation.error.message
-              : 'Не удалось сохранить рейс. Попробуйте ещё раз.'}
+            {saveErrorMessage}
           </p>
         )}
         <div className="flex justify-between border-t border-border pt-4">

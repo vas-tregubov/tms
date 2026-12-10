@@ -1,4 +1,4 @@
-import { formatRecordedDateTime } from '@/shared/lib/date-time'
+import { formatTripDateTime } from '@/shared/lib/date-time'
 
 import type { TripStatusRecord } from '../api/types'
 import { getTripStatusOption, TRIP_STATUS_OPTIONS } from './statusOptions'
@@ -17,7 +17,7 @@ export const getTripTimelineProgress = (
     return {
       status: option.value,
       label: option.label,
-      dateTime: record ? formatRecordedDateTime(record.occurredAt) : '',
+      dateTime: record ? formatTripDateTime(record.occurredAt) : '',
       author: record?.author ?? '',
       state:
         index <= currentIndex ? ('completed' as const) : ('pending' as const),

@@ -28,12 +28,11 @@ open; no geocoding or real-address validation is implied.
 
 - `id`: string
 - `number`: string
-- `date`: string
-- `routes`: Route[]
+- `startsAt`: RFC 3339 timestamp with offset
+- `endsAt`: RFC 3339 timestamp with offset, strictly after startsAt
+- `routes`: ordered assignment projections of Route snapshots and current statuses
 - `driver`: Driver
 - `vehicle`: Vehicle
-- `startTime`: string
-- `endTime`: string
 - `status`: TripStatus
 - `comment`: string (optional, nullable at API boundary)
 
@@ -103,14 +102,19 @@ Route point IDs are globally unique UUIDs from the shared `points` registry. HTT
 or `logistics-point`. Current mock commands use internal directory objects, not
 HTTP DTOs; preserve this boundary until transport integration.
 
-## Trip Interval Migration
+## Trip Intervals
 
-The persistence target uses offset-bearing `startsAt` and `endsAt`, with
-`endsAt > startsAt`, for overnight and multi-day Trips. This migration is blocked
-on the business/display timezone and date-filter semantics. Until approved, keep
-the existing `date`, `startTime`, `endTime` fields together across forms, mocks and
-API. Do not infer a scheduling timezone from the dispatcher's computer or a mock
-status event's offset. Current Trip date filters retain their calendar-date behavior.
+Trips support overnight and multi-day intervals. HTTP uses offset-bearing
+`startsAt` and `endsAt`; PostgreSQL stores `starts_at` and `ends_at` as finite
+`timestamptz`, with `ends_at > starts_at`. Input, display and date filtering use
+`Europe/Moscow`. The existing form has start/end calendar dates and minute times;
+its adapter resolves them in this zone independently of the browser's zone.
+Date filters select the Trip's local start date, not every date it intersects.
+
+Every non-deleted Trip reserves its Driver and Vehicle on `[startsAt, endsAt)`.
+Adjacent intervals are allowed; overlapping intervals conflict, including when
+the existing Trip is completed. Directory-status eligibility and compatibility
+with Route dates/windows remain unapproved.
 
 ## Trip Route Composition
 
@@ -121,11 +125,15 @@ not while selecting Routes in a local draft.
 
 Route data used at assignment must remain historically fixed for that Trip;
 later source Route edits must not rewrite that information. The exact retained
-field set and capture/storage schema remain unresolved: the ERD's minimal
-snapshot columns are proposals and do not yet define an assignment snapshot.
-Current nested Route copies are temporary mock projections, not another
-independent authoritative Route store or a complete historical contract. No
-transfer/release workflow or new editing prohibition is introduced here.
+field set is fixed in each `trip_routes.route_snapshot`: Route ID, number, date,
+typed point IDs and names, acceptance window and comment. Capture occurs in the
+Trip creation transaction under Route locks. The response combines these fixed
+facts with the current Route status. Assignment identity, capture metadata and
+snapshot cannot be overwritten; closed assignments are retained.
+
+Only comment PATCH on non-completed Trips is approved. Scheduling, resource,
+composition, reorder, release and reassignment edits return 409 without writes.
+There is no DELETE or manual status-transition endpoint in this slice.
 
 ## Status History
 
@@ -138,14 +146,17 @@ Route and Trip history responses contain recorded server facts:
 
 Visual timeline states and date formatting are computed in presentation code.
 Fixed mock event offsets preserve fictional recorded wall times; they do not
-establish the Trip scheduling timezone. Presentation displays each event's
-recorded wall time without implicit browser-timezone conversion.
+establish the Trip scheduling timezone. Legacy Route presentation preserves
+recorded wall time; real Trip presentation uses the approved Moscow zone.
 
-Mock histories remain intentionally sparse: mutations do not automatically build
-an audit log, and existing records without a mock entry return an empty history.
-Unknown resource IDs still return 404. This fallback does not change the future
-server requirement to record initial events. PostgreSQL `from_status`/`to_status`
-and history IDs need not be copied literally into the HTTP projection.
+Trip creation records its initial assigned event and selected Routes' assignment
+events atomically. Until authentication exists, the server records the automatic
+actor as `System`, never a client-supplied dispatcher. Comment PATCH does not
+invent a status transition. History reads are paginated and contain only facts;
+unknown IDs return 404. Existing Route creation currently does not record initial
+history, so Routes without recorded assignment events have empty history. No
+backfill fabricates past authors or timestamps. Trip history displays in Moscow;
+Route timeline formatting retains its independent existing presentation policy.
 
 ## Optional Comments and PATCH
 

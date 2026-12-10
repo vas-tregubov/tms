@@ -1,13 +1,13 @@
 import { Link, useLocation, useNavigate } from 'react-router'
 
 import { formatDriverName } from '@/entities/driver'
-import { getTripStatusOption, type Trip } from '@/entities/trip'
+import { getTripStatusOption, type TripSummary } from '@/entities/trip'
 
 import ActionMenu, { ActionMenuItem } from '@/shared/ui/action-menu'
 import StatusBadge from '@/shared/ui/status-badge'
 import Table, { TableCell, TableRow } from '@/shared/ui/table'
 
-type TripsTableProps = { trips: Trip[] }
+type TripsTableProps = { trips: TripSummary[] }
 const TripsTable = ({ trips }: TripsTableProps) => {
   const { search } = useLocation()
   const navigate = useNavigate()
@@ -58,10 +58,10 @@ const TripsTable = ({ trips }: TripsTableProps) => {
               </TableCell>
               {[
                 trip.date.split('-').reverse().join('.'),
-                trip.routes.length,
+                trip.routeCount,
                 formatDriverName(trip.driver),
                 trip.vehicle.registrationNumber,
-                `${trip.startTime}–${trip.endTime}`,
+                `${trip.startTime}–${trip.endDate === trip.date ? '' : `${trip.endDate.split('-').reverse().join('.')} `}${trip.endTime}`,
               ].map((value, index) => (
                 <TableCell key={index}>
                   <span

@@ -16,14 +16,16 @@ tags:
 security:
   - bearerAuth: []
 x-open-decisions:
-  - Trip migration to offset-bearing startsAt/endsAt is blocked on business/display timezone
-    and multi-day date-filter semantics. The legacy date/startTime/endTime fields remain together
-    until that decision; Route acceptance-window timezone/overnight interpretation is also open.
+  - Route acceptance-window timezone and overnight interpretation remain open. Trips use
+    offset-bearing startsAt/endsAt; the dispatcher business/display zone is Europe/Moscow.
+    Trip date filters use the local start date, and adjacent intervals are permitted ([start,end)).
   - Manual status transition matrices, same-status requests and status propagation.
-  - Trip editing, reordering, reassignment and removal/release rules; completed-document retention.
-  - Route membership lifetime, exact snapshot field sets/capture boundaries and deletion policies
-    beyond conservative conflicts. Historical fixation of Route data used at assignment is required.
-  - Driver/Vehicle scheduling availability and compatibility of Route dates/windows with a Trip.
+  - Trip changes beyond the approved non-completed comment PATCH, reordering, reassignment
+    and removal/release rules; completed-document retention.
+  - Route release/reassignment and deletion policies beyond conservative conflicts. Assignment
+    snapshots retain Route identity, number, date, typed point IDs/names, window and comment.
+  - Driver/Vehicle eligibility by directory status and compatibility of Route dates/windows
+    with a Trip. All non-deleted Trips reserve their Driver and Vehicle interval, including completed Trips.
   - Vehicle and Logistics Point initial/status-update policies; no exhaustive enums exist.
   - Capacity bounds/volume scale, phone/registration normalization and directory status policies.
   - Dispatcher login identifier, JWT lifetimes, refresh transport/rotation and logout guarantees.
@@ -38,7 +40,7 @@ paths:
         - Routes
       summary: List Routes
       operationId: listRoutes
-      description: 'Search: number and endpoint names. Order: number DESC, id ASC.'
+      description: "Search: number and endpoint names. Order: number DESC, id ASC."
       parameters:
         - $ref: "#/components/parameters/Page"
         - $ref: "#/components/parameters/Limit"
@@ -265,9 +267,8 @@ paths:
                 items:
                   - id: 44444444-4444-4444-8444-444444444444
                     number: TR-000125
-                    date: "2026-11-12"
-                    startTime: "08:00"
-                    endTime: "18:00"
+                    startsAt: "2026-11-12T08:00:00+03:00"
+                    endsAt: "2026-11-12T18:00:00+03:00"
                     routeCount: 2
                     driver:
                       id: 66666666-6666-4666-8666-666666666666
@@ -298,7 +299,9 @@ paths:
         Route: 404; non-created or already-assigned Route: 409 ROUTE_ALREADY_ASSIGNED. Check
         persisted assignments; concurrent claims cannot both succeed. Assign selected Routes
         and set them to assigned, or roll back all document, assignment, status and history
-        changes. Resource availability and date/window compatibility remain pending.
+        changes. Driver and Vehicle intervals cannot overlap any other non-deleted Trip,
+        including completed Trips; adjacent intervals are allowed. Conflicts return DRIVER_BUSY
+        or VEHICLE_BUSY. Directory-status eligibility and Route-window compatibility remain pending.
       requestBody:
         required: true
         content:
@@ -306,9 +309,8 @@ paths:
             schema:
               $ref: "#/components/schemas/CreateTripRequest"
             example:
-              date: "2026-11-12"
-              startTime: "08:00"
-              endTime: "18:00"
+              startsAt: "2026-11-12T08:00:00+03:00"
+              endsAt: "2026-11-12T18:00:00+03:00"
               routeIds:
                 - 33333333-3333-4333-8333-333333333333
                 - 55555555-5555-4555-8555-555555555555
@@ -325,9 +327,8 @@ paths:
               example:
                 id: 44444444-4444-4444-8444-444444444444
                 number: TR-000125
-                date: "2026-11-12"
-                startTime: "08:00"
-                endTime: "18:00"
+                startsAt: "2026-11-12T08:00:00+03:00"
+                endsAt: "2026-11-12T18:00:00+03:00"
                 routes:
                   - id: 33333333-3333-4333-8333-333333333333
                     number: MR-000123
@@ -407,9 +408,8 @@ paths:
               example:
                 id: 44444444-4444-4444-8444-444444444444
                 number: TR-000125
-                date: "2026-11-12"
-                startTime: "08:00"
-                endTime: "18:00"
+                startsAt: "2026-11-12T08:00:00+03:00"
+                endsAt: "2026-11-12T18:00:00+03:00"
                 routes:
                   - id: 33333333-3333-4333-8333-333333333333
                     number: MR-000123
@@ -468,12 +468,11 @@ paths:
       summary: Partially update a Trip
       operationId: updateTrip
       description: >-
-        PATCH preserves omitted fields; comment: null clears the note. id, number and status
-        are immutable here. routeIds replaces the complete nonempty, unique ordered
-        composition. Unapproved reordering, reassignment, release, completed-Trip edits or
-        availability effects: 409 BUSINESS_RULE_NOT_APPROVED, no writes. Approved membership
-        changes are atomic and cannot double-assign Routes. Trip status is not derived from
-        Route statuses.
+        Only comment updates on non-completed Trips are approved. comment: null clears the
+        note; an empty PATCH is invalid. Completed-Trip edits return 409 TRIP_COMPLETED.
+        Well-formed startsAt, endsAt, driverId, vehicleId or routeIds changes return
+        409 BUSINESS_RULE_NOT_APPROVED without writes, including reordering or reassignment.
+        Unknown fields return 400. No membership or Route status change is performed by PATCH.
       requestBody:
         required: true
         content:
@@ -499,7 +498,7 @@ paths:
           $ref: "#/components/responses/Conflict"
         "500":
           $ref: "#/components/responses/InternalServerError"
-      x-contract-status: Trip editing and reassignment rules pending approval
+      x-contract-status: Only comment updates are approved; other edits and reassignment remain pending
     delete:
       tags:
         - Trips
@@ -867,7 +866,7 @@ paths:
         - Distribution Centers
       summary: List Distribution Centers
       operationId: listDistributionCenters
-      description: 'Search: name and address. Order: name ASC, id ASC. No custom sorting.'
+      description: "Search: name and address. Order: name ASC, id ASC. No custom sorting."
       parameters:
         - $ref: "#/components/parameters/Page"
         - $ref: "#/components/parameters/Limit"
@@ -1032,7 +1031,7 @@ paths:
         - Logistics Points
       summary: List Logistics Points
       operationId: listLogisticsPoints
-      description: 'Search: name and address. Order: name ASC, id ASC. No custom sorting.'
+      description: "Search: name and address. Order: name ASC, id ASC. No custom sorting."
       parameters:
         - $ref: "#/components/parameters/Page"
         - $ref: "#/components/parameters/Limit"
@@ -1210,7 +1209,8 @@ paths:
       description: >-
         Recorded events only, ordered by occurredAt ASC with a stable tie order. No history:
         empty page; unknown resource: 404. Do not fabricate future steps, timestamps or authors
-        from document times.
+        from document times. Trip assignment records automatic events with author System;
+        initial Route creation events are not currently recorded.
       parameters:
         - $ref: "#/components/parameters/Page"
         - $ref: "#/components/parameters/Limit"
@@ -1223,9 +1223,9 @@ paths:
                 $ref: "#/components/schemas/RouteStatusHistoryListResponse"
               example:
                 items:
-                  - status: created
+                  - status: assigned
                     occurredAt: "2026-11-12T06:30:00Z"
-                    author: Example Dispatcher
+                    author: System
                 total: 1
                 page: 1
                 limit: 20
@@ -1285,7 +1285,8 @@ paths:
       description: >-
         Recorded events only, ordered by occurredAt ASC with a stable tie order. No history:
         empty page; unknown resource: 404. Do not fabricate future steps, timestamps or authors
-        from document times.
+        from document times. Trip creation records an assigned event with automatic author
+        System until dispatcher authentication is implemented.
       parameters:
         - $ref: "#/components/parameters/Page"
         - $ref: "#/components/parameters/Limit"
@@ -1300,7 +1301,7 @@ paths:
                 items:
                   - status: assigned
                     occurredAt: "2026-11-12T06:30:00Z"
-                    author: Example Dispatcher
+                    author: System
                 total: 1
                 page: 1
                 limit: 20
@@ -1643,7 +1644,7 @@ components:
           $ref: "#/components/schemas/RouteStatus"
     RouteResponse:
       type: object
-      description: 'No note: comment may be absent or null. History is fetched separately.'
+      description: "No note: comment may be absent or null. History is fetched separately."
       additionalProperties: false
       required:
         - id
@@ -1792,44 +1793,42 @@ components:
       type: object
       additionalProperties: false
       required:
-        - date
-        - startTime
-        - endTime
+        - startsAt
+        - endsAt
         - routeIds
         - driverId
         - vehicleId
       properties:
-        date:
+        startsAt:
           type: string
-          format: date
-          example: "2026-11-12"
-        startTime:
+          format: date-time
+          pattern: 'T[0-9]{2}:[0-9]{2}:[0-9]{2}(\.[0-9]+)?(Z|[+-][0-9]{2}:[0-9]{2})$'
+          description: Offset-bearing Trip start instant. Display/input use Europe/Moscow.
+          example: "2026-12-10T22:00:00+03:00"
+        endsAt:
           type: string
-          pattern: ^([01][0-9]|2[0-3]):[0-5][0-9]$
-          description: >-
-            Planned Trip start, not a Route acceptance window. Business timezone and
-            overnight/multi-day semantics remain pending.
-          example: "09:30"
-        endTime:
-          type: string
-          pattern: ^([01][0-9]|2[0-3]):[0-5][0-9]$
-          description: Planned Trip end; ordering and Route-date compatibility remain pending.
-          example: "09:30"
+          format: date-time
+          pattern: 'T[0-9]{2}:[0-9]{2}:[0-9]{2}(\.[0-9]+)?(Z|[+-][0-9]{2}:[0-9]{2})$'
+          description: Offset-bearing Trip end, strictly after startsAt; multi-day Trips are supported.
+          example: "2026-12-12T06:00:00+03:00"
         routeIds:
           type: array
           minItems: 1
           uniqueItems: true
           items:
             type: string
+            format: uuid
             minLength: 1
           description: >-
             Ordered Route IDs. Creation requires existing, created, unassigned Routes. PATCH
             replaces the whole sequence atomically; membership rules remain provisional.
         driverId:
           type: string
+          format: uuid
           minLength: 1
         vehicleId:
           type: string
+          format: uuid
           minLength: 1
         comment:
           type: string
@@ -1838,41 +1837,41 @@ components:
     UpdateTripRequest:
       type: object
       description: >-
-        PATCH omission retains; null only clears comment. routeIds replaces the ordered
-        sequence. Unapproved edit/membership/availability effects return 409 without writes.
+        Only comment updates on non-completed Trips are approved. Omission retains; null
+        clears comment. Known scheduling, resource and membership fields are validated but
+        rejected with 409 BUSINESS_RULE_NOT_APPROVED without writes. Unknown fields return 400.
       additionalProperties: false
       properties:
-        date:
+        startsAt:
           type: string
-          format: date
-          example: "2026-11-12"
-        startTime:
+          format: date-time
+          pattern: 'T[0-9]{2}:[0-9]{2}:[0-9]{2}(\.[0-9]+)?(Z|[+-][0-9]{2}:[0-9]{2})$'
+          description: Offset-bearing Trip start instant. Display/input use Europe/Moscow.
+          example: "2026-12-10T22:00:00+03:00"
+        endsAt:
           type: string
-          pattern: ^([01][0-9]|2[0-3]):[0-5][0-9]$
-          description: >-
-            Planned Trip start, not a Route acceptance window. Business timezone and
-            overnight/multi-day semantics remain pending.
-          example: "09:30"
-        endTime:
-          type: string
-          pattern: ^([01][0-9]|2[0-3]):[0-5][0-9]$
-          description: Planned Trip end; ordering and Route-date compatibility remain pending.
-          example: "09:30"
+          format: date-time
+          pattern: 'T[0-9]{2}:[0-9]{2}:[0-9]{2}(\.[0-9]+)?(Z|[+-][0-9]{2}:[0-9]{2})$'
+          description: Offset-bearing Trip end, strictly after startsAt; multi-day Trips are supported.
+          example: "2026-12-12T06:00:00+03:00"
         routeIds:
           type: array
           minItems: 1
           uniqueItems: true
           items:
             type: string
+            format: uuid
             minLength: 1
           description: >-
             Ordered Route IDs. Creation requires existing, created, unassigned Routes. PATCH
             replaces the whole sequence atomically; membership rules remain provisional.
         driverId:
           type: string
+          format: uuid
           minLength: 1
         vehicleId:
           type: string
+          format: uuid
           minLength: 1
         comment:
           type: string
@@ -1884,16 +1883,27 @@ components:
       type: object
       additionalProperties: false
       required:
+        - startsAt
+        - endsAt
         - id
         - number
-        - date
-        - startTime
-        - endTime
         - routeCount
         - driver
         - vehicle
         - status
       properties:
+        startsAt:
+          type: string
+          format: date-time
+          pattern: 'T[0-9]{2}:[0-9]{2}:[0-9]{2}(\.[0-9]+)?(Z|[+-][0-9]{2}:[0-9]{2})$'
+          description: Offset-bearing Trip start instant. Display/input use Europe/Moscow.
+          example: "2026-12-10T22:00:00+03:00"
+        endsAt:
+          type: string
+          format: date-time
+          pattern: 'T[0-9]{2}:[0-9]{2}:[0-9]{2}(\.[0-9]+)?(Z|[+-][0-9]{2}:[0-9]{2})$'
+          description: Offset-bearing Trip end, strictly after startsAt; multi-day Trips are supported.
+          example: "2026-12-12T06:00:00+03:00"
         id:
           type: string
           minLength: 1
@@ -1905,22 +1915,6 @@ components:
           minLength: 1
           readOnly: true
           example: TR-000125
-        date:
-          type: string
-          format: date
-          example: "2026-11-12"
-        startTime:
-          type: string
-          pattern: ^([01][0-9]|2[0-3]):[0-5][0-9]$
-          description: >-
-            Planned Trip start, not a Route acceptance window. Business timezone and
-            overnight/multi-day semantics remain pending.
-          example: "09:30"
-        endTime:
-          type: string
-          pattern: ^([01][0-9]|2[0-3]):[0-5][0-9]$
-          description: Planned Trip end; ordering and Route-date compatibility remain pending.
-          example: "09:30"
         routeCount:
           type: integer
           minimum: 1
@@ -1935,16 +1929,27 @@ components:
       type: object
       additionalProperties: false
       required:
+        - startsAt
+        - endsAt
         - id
         - number
-        - date
-        - startTime
-        - endTime
         - routes
         - driver
         - vehicle
         - status
       properties:
+        startsAt:
+          type: string
+          format: date-time
+          pattern: 'T[0-9]{2}:[0-9]{2}:[0-9]{2}(\.[0-9]+)?(Z|[+-][0-9]{2}:[0-9]{2})$'
+          description: Offset-bearing Trip start instant. Display/input use Europe/Moscow.
+          example: "2026-12-10T22:00:00+03:00"
+        endsAt:
+          type: string
+          format: date-time
+          pattern: 'T[0-9]{2}:[0-9]{2}:[0-9]{2}(\.[0-9]+)?(Z|[+-][0-9]{2}:[0-9]{2})$'
+          description: Offset-bearing Trip end, strictly after startsAt; multi-day Trips are supported.
+          example: "2026-12-12T06:00:00+03:00"
         id:
           type: string
           minLength: 1
@@ -1956,30 +1961,15 @@ components:
           minLength: 1
           readOnly: true
           example: TR-000125
-        date:
-          type: string
-          format: date
-          example: "2026-11-12"
-        startTime:
-          type: string
-          pattern: ^([01][0-9]|2[0-3]):[0-5][0-9]$
-          description: >-
-            Planned Trip start, not a Route acceptance window. Business timezone and
-            overnight/multi-day semantics remain pending.
-          example: "09:30"
-        endTime:
-          type: string
-          pattern: ^([01][0-9]|2[0-3]):[0-5][0-9]$
-          description: Planned Trip end; ordering and Route-date compatibility remain pending.
-          example: "09:30"
         routes:
           type: array
           minItems: 1
           items:
-            $ref: "#/components/schemas/RouteSummary"
+            $ref: "#/components/schemas/RouteResponse"
           description: >-
             Execution order. Route data is fixed at assignment; later edits must not rewrite
-            it. Retained fields and snapshot schema remain pending.
+            it. Assignment snapshots retain identity, number, date, typed point IDs/names,
+            acceptance window and comment. Status is read from the current Route.
         driver:
           $ref: "#/components/schemas/DriverResponse"
         vehicle:
@@ -2725,7 +2715,7 @@ components:
     # Auth
     LoginRequest:
       type: object
-      description: 'Provisional: login identifier requires approval. No public registration or roles.'
+      description: "Provisional: login identifier requires approval. No public registration or roles."
       additionalProperties: false
       required:
         - login

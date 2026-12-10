@@ -4,6 +4,8 @@ import { Link, useLocation, useNavigate, useParams } from 'react-router'
 import {
   getRouteStatusOption,
   getRouteTimelineProgress,
+  useGetHttpRouteByIdQuery,
+  useGetHttpRouteTimelineQuery,
   useGetRouteByIdQuery,
   useGetRouteTimelineQuery,
 } from '@/entities/route'
@@ -22,6 +24,16 @@ const RouteDetailsPage = () => {
   const { state } = useLocation()
   const routesSearch: unknown = state?.routesSearch
   const routesUrl = `/routes${typeof routesSearch === 'string' && routesSearch.startsWith('?') ? routesSearch : ''}`
+  // Persisted Routes have UUIDs. The separate legacy Route demo still uses named mock IDs.
+  const isServerRoute = /^[0-9a-f]{8}-(?:[0-9a-f]{4}-){3}[0-9a-f]{12}$/i.test(
+    routeId ?? '',
+  )
+  const serverQuery = useGetHttpRouteByIdQuery(
+    isServerRoute ? routeId! : skipToken,
+  )
+  const legacyQuery = useGetRouteByIdQuery(
+    !isServerRoute && routeId ? routeId : skipToken,
+  )
   const {
     currentData: route,
     isLoading,
@@ -29,8 +41,14 @@ const RouteDetailsPage = () => {
     isError,
     error,
     refetch,
-  } = useGetRouteByIdQuery(routeId ?? skipToken)
-  const timeline = useGetRouteTimelineQuery(route?.id ?? skipToken)
+  } = isServerRoute ? serverQuery : legacyQuery
+  const serverTimeline = useGetHttpRouteTimelineQuery(
+    isServerRoute && route ? route.id : skipToken,
+  )
+  const legacyTimeline = useGetRouteTimelineQuery(
+    !isServerRoute && route ? route.id : skipToken,
+  )
+  const timeline = isServerRoute ? serverTimeline : legacyTimeline
 
   if (isLoading || (!route && isFetching)) {
     return (
@@ -111,7 +129,7 @@ const RouteDetailsPage = () => {
           <Button
             variant="secondary"
             icon={<EditIcon className="size-5 shrink-0" />}
-            disabled={route.status === 'completed'}
+            disabled={isServerRoute || route.status === 'completed'}
             onClick={() =>
               navigate(`/routes/${encodeURIComponent(route.id)}/edit`, {
                 state: { routesSearch },

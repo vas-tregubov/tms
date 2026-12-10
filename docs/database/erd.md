@@ -88,6 +88,7 @@ erDiagram
         timestamptz released_at "nullable"
         text released_by "nullable"
         text release_reason "nullable"
+        jsonb route_snapshot "immutable assignment facts"
     }
     route_status_history {
         bigint id PK
@@ -146,12 +147,15 @@ erDiagram
   no approved exhaustive enum or default.
 - Trip timestamps must be finite with `ends_at > starts_at`. Non-deleted Trips
   must not overlap for the same Driver or Vehicle, including completed Trips.
-  The proposed half-open `[starts_at, ends_at)` boundary convention still needs
-  approval; a deleted erroneous Trip no longer reserves its interval.
-- Snapshot columns in the diagram remain proposals, not approved capture or
-  retention policies. Proposed snapshot values are JSON objects, not null or
-  arrays. The approved requirement is that Route data used at Trip assignment
-  remains historically fixed for that Trip; its field set/storage is unresolved.
+  The approved boundary convention is half-open `[starts_at, ends_at)`;
+  a deleted erroneous Trip no longer reserves its interval.
+- Except for `trip_routes.route_snapshot`, snapshot columns in the diagram remain
+  proposals, not approved capture or retention policies. Proposed snapshot values
+  are JSON objects, not null or arrays. Route data used at Trip assignment must
+  remain historically fixed for that Trip. The implemented assignment snapshot
+  is stored in `trip_routes.route_snapshot`: Route ID, number, date, typed point
+  IDs/names, acceptance window and comment. Driver/Vehicle snapshot columns and
+  Route-level directory snapshots in the diagram remain unimplemented proposals.
 - Completed Routes cannot be changed/deleted; completed Trips cannot be changed,
   logically deleted or recomposed. Archive/tombstone eligibility and retention
   policies remain proposals; `deleted_at` is not a domain status.
@@ -179,3 +183,19 @@ erDiagram
 - `author`, `assigned_by`, `released_by` are server-resolved display labels,
   not client-supplied identities or authentication FKs. No permanent
   Driver ↔ Vehicle relationship exists.
+
+## Implemented Trip policy
+
+Trip inputs and date filters use `Europe/Moscow`; the API exchanges `startsAt`
+and `endsAt` with offsets. Multi-day intervals are supported. Database exclusion
+constraints, using `btree_gist`, protect Driver/Vehicle intervals. A partial unique
+index protects each current Route assignment. Deferred constraints require a
+nonempty current composition for every non-deleted Trip. Assignment snapshots
+and capture metadata are immutable; status histories are append-only.
+
+Trip creation writes the document, ordered memberships, Route statuses and actual
+history in one transaction. The automatic actor is `System` until an authenticated
+dispatcher exists. Only comment PATCH is exposed, and completed Trips reject it.
+Reassignment, release, scheduling edits, DELETE and manual status transitions are
+not exposed. Driver/Vehicle eligibility by status and archival policies remain
+open; directory reads omit archived records but invent no status enum/default.

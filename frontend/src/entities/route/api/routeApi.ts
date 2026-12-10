@@ -1,7 +1,13 @@
-import { baseApi } from '@/shared/api'
+import { baseApi, readAllPages } from '@/shared/api'
 
 import type { Route } from '../model/types'
-import type { RouteListParams, RouteListResponse } from './httpTypes'
+import type {
+  RouteListParams,
+  RouteListResponse,
+  RouteResponse,
+  RouteStatusHistoryItem,
+  RouteSummary,
+} from './httpTypes'
 import {
   createMockRoute,
   getMockRoutePoints,
@@ -25,6 +31,29 @@ const routeApi = baseApi
       getRoutes: build.query<RouteListResponse, RouteListParams>({
         providesTags: ['Route'],
         query: (params) => ({ url: '/routes', params }),
+      }),
+      getHttpRouteById: build.query<RouteResponse, string>({
+        query: (id) => `/routes/${encodeURIComponent(id)}`,
+        providesTags: (_result, _error, id) => [{ type: 'Route', id }],
+      }),
+      getHttpRouteTimeline: build.query<RouteStatusHistoryItem[], string>({
+        queryFn: (id, _api, _options, query) =>
+          readAllPages<RouteStatusHistoryItem>(
+            query,
+            `/routes/${encodeURIComponent(id)}/status-history`,
+          ),
+        providesTags: ['Route'],
+      }),
+      getRoutesByIds: build.query<RouteSummary[], string[]>({
+        queryFn: async (ids, _api, _options, query) => {
+          const result = await Promise.all(
+            ids.map((id) => query(`/routes/${encodeURIComponent(id)}`)),
+          )
+          const failed = result.find((item) => item.error)
+          if (failed?.error) return { error: failed.error }
+          return { data: result.map((item) => item.data as RouteResponse) }
+        },
+        providesTags: ['Route'],
       }),
       getMockRoutes: build.query<Route[], void>({
         providesTags: ['MockRoute'],
@@ -95,6 +124,9 @@ const routeApi = baseApi
 
 export const {
   useGetRoutesQuery,
+  useGetHttpRouteByIdQuery,
+  useGetHttpRouteTimelineQuery,
+  useGetRoutesByIdsQuery,
   useGetMockRoutesQuery,
   useGetRoutePointsQuery,
   useCreateRouteMutation,

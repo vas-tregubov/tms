@@ -1,50 +1,127 @@
-import { configureStore } from '@reduxjs/toolkit'
-import { cleanup, renderHook, waitFor } from '@testing-library/react'
+import {
+  httpPage,
+  makeTripStore,
+  tripFixtureResponse,
+  tripHistory,
+  tripResponse,
+} from '@/test/tripFixtures'
+import { renderHook, waitFor } from '@testing-library/react'
 import type { PropsWithChildren } from 'react'
 import { Provider } from 'react-redux'
-import { afterEach, expect, it } from 'vitest'
+import { afterEach, beforeEach, expect, it, vi } from 'vitest'
 
 import { baseApi } from '@/shared/api'
 
-import { useGetTripTimelineQuery } from './tripApi'
+import {
+  useGetTripByIdQuery,
+  useGetTripReferencesQuery,
+  useGetTripsQuery,
+  useGetTripTimelineQuery,
+} from './tripApi'
 
-const store = configureStore({
-  reducer: { [baseApi.reducerPath]: baseApi.reducer },
-  middleware: (getDefaultMiddleware) =>
-    getDefaultMiddleware().concat(baseApi.middleware),
-})
+let store: ReturnType<typeof makeTripStore>
+const fetch = vi.fn<typeof globalThis.fetch>()
 const wrapper = ({ children }: PropsWithChildren) => (
   <Provider store={store}>{children}</Provider>
 )
-afterEach(() => {
-  cleanup()
-  store.dispatch(baseApi.util.resetApiState())
+beforeEach(() => {
+  store = makeTripStore()
+  fetch
+    .mockReset()
+    .mockImplementation((input) => tripFixtureResponse(input as Request))
+  vi.stubGlobal('fetch', fetch)
 })
-it('loads the temporary timeline projection and keeps unknown IDs not found', async () => {
+afterEach(() => {
+  store.dispatch(baseApi.util.resetApiState())
+  vi.unstubAllGlobals()
+})
+
+it('loads real details, converts multiday timestamps to Moscow and keeps unknown UUIDs not found', async () => {
   const { result } = renderHook(
     () => ({
-      existing: useGetTripTimelineQuery('trip-002'),
-      missing: useGetTripTimelineQuery('unknown-trip'),
+      details: useGetTripByIdQuery(tripResponse.id),
+      missing: useGetTripByIdQuery('00000000-0000-4000-8000-000000000999'),
     }),
     { wrapper },
   )
   await waitFor(() => {
-    expect(result.current.existing.isSuccess).toBe(true)
+    expect(result.current.details.isSuccess).toBe(true)
     expect(result.current.missing.isError).toBe(true)
   })
-  expect(result.current.existing.data?.map((item) => item.status)).toEqual([
-    'created',
-    'assigned',
-    'intransit',
-    'completed',
-  ])
-  expect(result.current.existing.data?.[3]).toMatchObject({
-    occurredAt: '2026-11-01T11:00:00+03:00',
-    author: 'Алексей Петров',
-    comment: 'Рейс выполнен',
+  expect(result.current.details.data).toMatchObject({
+    date: '2026-12-10',
+    endDate: '2026-12-12',
+    startTime: '22:00',
+    endTime: '06:00',
   })
-  expect(result.current.missing.error).toEqual({
-    status: 404,
-    message: 'Рейс не найден',
+  expect(result.current.details.data?.routes.map((route) => route.id)).toEqual(
+    tripResponse.routes.map((route) => route.id),
+  )
+  expect(result.current.missing.error).toMatchObject({ status: 404 })
+})
+
+it('sends list query parameters to HTTP and preserves server totals', async () => {
+  const { result } = renderHook(
+    () =>
+      useGetTripsQuery({
+        page: 2,
+        limit: 5,
+        search: 'Иван',
+        dateFrom: '2026-12-10',
+        status: 'assigned',
+      }),
+    { wrapper },
+  )
+  await waitFor(() => expect(result.current.isSuccess).toBe(true))
+  const request = fetch.mock.calls[0][0] as Request
+  expect(Object.fromEntries(new URL(request.url).searchParams)).toEqual({
+    page: '2',
+    limit: '5',
+    search: 'Иван',
+    dateFrom: '2026-12-10',
+    status: 'assigned',
   })
+  expect(result.current.data).toMatchObject({
+    total: 1,
+    items: [{ routeCount: 2, endDate: '2026-12-12' }],
+  })
+})
+
+it('reads all reference pages so Drivers beyond the first hundred remain selectable', async () => {
+  fetch.mockImplementation(async (input) => {
+    const url = new URL((input as Request).url)
+    if (url.pathname === '/api/drivers') {
+      const page = Number(url.searchParams.get('page'))
+      return Response.json(
+        httpPage(
+          page === 1
+            ? Array.from({ length: 100 }, (_, index) => ({
+                ...tripResponse.driver,
+                id: `driver-${index}`,
+              }))
+            : [{ ...tripResponse.driver, id: 'last-driver' }],
+          101,
+          page,
+          100,
+        ),
+      )
+    }
+    return tripFixtureResponse(input as Request)
+  })
+  const { result } = renderHook(() => useGetTripReferencesQuery(), { wrapper })
+  await waitFor(() => expect(result.current.isSuccess).toBe(true))
+  expect(result.current.data?.drivers).toHaveLength(101)
+  expect(result.current.data?.drivers.at(-1)?.id).toBe('last-driver')
+})
+
+it('loads recorded status history from HTTP instead of fabricating mock events', async () => {
+  const { result } = renderHook(
+    () => useGetTripTimelineQuery(tripResponse.id),
+    { wrapper },
+  )
+  await waitFor(() => expect(result.current.isSuccess).toBe(true))
+  expect(result.current.data).toEqual(tripHistory)
+  expect(new URL((fetch.mock.calls[0][0] as Request).url).pathname).toBe(
+    `/api/trips/${tripResponse.id}/status-history`,
+  )
 })

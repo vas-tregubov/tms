@@ -1,4 +1,5 @@
 import { skipToken } from '@reduxjs/toolkit/query'
+import { useState } from 'react'
 import { Link, useLocation, useNavigate, useParams } from 'react-router'
 
 import { formatDriverName } from '@/entities/driver'
@@ -6,12 +7,14 @@ import {
   getTripStatusOption,
   useGetTripByIdQuery,
   useGetTripTimelineQuery,
+  useUpdateTripMutation,
 } from '@/entities/trip'
 
 import EditIcon from '@/shared/assets/icons/edit.svg?react'
 import Breadcrumbs from '@/shared/ui/breadcrumbs'
 import Button from '@/shared/ui/button'
 import Loader from '@/shared/ui/loader'
+import Modal from '@/shared/ui/modal'
 import StatusBadge from '@/shared/ui/status-badge'
 
 import TripHistory from './TripHistory'
@@ -19,6 +22,9 @@ import TripRoutes from './TripRoutes'
 import TripTimeline from './TripTimeline'
 
 const TripDetailsPage = () => {
+  const [isEditing, setIsEditing] = useState(false)
+  const [comment, setComment] = useState('')
+  const [updateTrip, update] = useUpdateTripMutation()
   const { tripId } = useParams<{ tripId: string }>()
   const { state } = useLocation()
   const tripsSearch: unknown = state?.tripsSearch
@@ -29,7 +35,7 @@ const TripDetailsPage = () => {
   const timeline = useGetTripTimelineQuery(trip?.id ?? skipToken)
   if (query.isLoading || (!trip && query.isFetching))
     return <Loader label="Загрузка рейса" />
-  if (query.isError || !tripId) {
+  if ((!trip && query.isError) || !tripId) {
     const notFound =
       !tripId ||
       (query.error && 'status' in query.error && query.error.status === 404)
@@ -55,6 +61,10 @@ const TripDetailsPage = () => {
   const information = [
     ['№ рейса', trip.number],
     ['Дата', trip.date.split('-').reverse().join('.')],
+    [
+      'Дата окончания',
+      (trip.endDate ?? trip.date).split('-').reverse().join('.'),
+    ],
     ['Время начала', trip.startTime],
     ['Время окончания', trip.endTime],
     ['Водитель', formatDriverName(trip.driver)],
@@ -104,13 +114,24 @@ const TripDetailsPage = () => {
           </div>
           <Button
             variant="secondary"
-            disabled
+            disabled={trip.status === 'completed'}
+            onClick={() => {
+              setComment(trip.comment ?? '')
+              update.reset()
+              setIsEditing(true)
+            }}
             icon={<EditIcon className="size-5 shrink-0" />}
           >
             Редактировать
           </Button>
         </div>
       </div>
+      {query.isError && (
+        <p role="alert">
+          Не удалось обновить рейс.{' '}
+          <Button onClick={() => query.refetch()}>Повторить</Button>
+        </p>
+      )}
       <div className="grid min-w-0 grid-cols-2 items-start gap-5">
         <section
           aria-labelledby="trip-info-title"
@@ -148,6 +169,54 @@ const TripDetailsPage = () => {
         </h2>
         <TripRoutes routes={trip.routes} />
       </section>
+      <Modal
+        isOpen={isEditing}
+        title="Редактирование комментария рейса"
+        onClose={() => {
+          if (!update.isLoading) setIsEditing(false)
+        }}
+        actions={
+          <>
+            <Button
+              variant="secondary"
+              disabled={update.isLoading}
+              onClick={() => setIsEditing(false)}
+            >
+              Отмена
+            </Button>
+            <Button
+              disabled={update.isLoading}
+              onClick={() => {
+                void updateTrip({ id: trip.id, comment: comment || null })
+                  .unwrap()
+                  .then(() => setIsEditing(false))
+                  .catch(() => {
+                    /* Preserve the comment for retry. */
+                  })
+              }}
+            >
+              {update.isLoading ? 'Сохранение…' : 'Сохранить изменения'}
+            </Button>
+          </>
+        }
+      >
+        <label htmlFor="edit-trip-comment" className="mb-2 block text-sm">
+          Комментарий / особые условия
+        </label>
+        <textarea
+          id="edit-trip-comment"
+          value={comment}
+          disabled={update.isLoading}
+          onChange={(event) => setComment(event.target.value)}
+          className="min-h-24 w-full rounded-control border border-border p-3 text-sm"
+        />
+        {update.isError && (
+          <p role="alert" className="mt-3 text-sm text-danger">
+            Не удалось сохранить комментарий. Проверьте соединение и повторите
+            попытку.
+          </p>
+        )}
+      </Modal>
       <section
         aria-labelledby="trip-history-title"
         className="min-w-0 rounded-card border border-border bg-surface p-4 shadow-card"

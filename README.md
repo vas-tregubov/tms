@@ -4,13 +4,14 @@ Transport Management System for route planning and delivery operations.
 
 ## Current State
 
-Frontend/backend integration is partial: Routes List uses the real API. Route
-Details, Create and Edit, and Trips List, Details and Create still use in-memory
-mock data; mock changes are lost on reload and are not saved to PostgreSQL.
+Trips List, Details, Create and comment editing use the real Nest API and
+PostgreSQL, with real Driver, Vehicle and Route IDs. Multi-day Trips use Moscow
+time and preserve ordered Route assignment snapshots across reloads. Routes List
+and real UUID Details use HTTP; legacy Route Create/Edit demo writes remain mocked.
 
-The backend provides PostgreSQL-backed Routes List, Details, Create and Update
-(`GET /api/routes`, `GET /api/routes/:id`, `POST /api/routes`,
-`PATCH /api/routes/:id`) with global HTTP validation/error handling.
+The backend implements Routes and Trips persistence/APIs, read-only Trip directory
+prerequisites, and global HTTP validation/error handling. See
+[Trips integration and approved rules](docs/trips-integration.md).
 
 ## Stack
 
@@ -26,7 +27,6 @@ From the repository root:
 ```bash
 npm run setup
 cp -n backend/.env.example backend/.env
-cp -n frontend/.env.example frontend/.env.local
 ```
 
 Local development requires PostgreSQL 17 with a `tms_dev` database. Update
@@ -34,19 +34,16 @@ Local development requires PostgreSQL 17 with a `tms_dev` database. Update
 used for backend E2E and configured when preparing the test environment. Keep
 credentials out of Git.
 
-Set `VITE_API_BASE_URL` in `frontend/.env.local` to the backend API base URL
-(local example: `http://localhost:3000/api`). This variable is required before
-starting or building the frontend; missing configuration stops application startup.
-Frontend environment variables are public and must not contain secrets.
-
-With PostgreSQL running and `DB_NAME=tms_dev` configured, build the backend and
-apply migrations before starting NestJS. The migration CLI uses the compiled
-DataSource, and migrations do not run automatically:
+Build the backend and apply reviewed migrations first:
 
 ```bash
 npm --prefix backend run build
 npm --prefix backend run migration:run
 ```
+
+Frontend development defaults to `/api` with Vite's port-3000 proxy. Configure
+`frontend/.env.local` from `.env.example` for a different API origin. The operator
+must populate real Driver/Vehicle records; application startup creates no demo data.
 
 Run the frontend and backend in separate terminals:
 

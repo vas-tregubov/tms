@@ -1,11 +1,11 @@
 import { Link } from 'react-router'
 
-import { getRouteStatusOption, type Route } from '@/entities/route'
+import { getRouteStatusOption, type RouteSummary } from '@/entities/route'
 
 import StatusBadge from '@/shared/ui/status-badge'
 import Table, { TableCell, TableRow } from '@/shared/ui/table'
 
-type TripRoutesProps = { routes: Route[] }
+type TripRoutesProps = { routes: RouteSummary[] }
 const TripRoutes = ({ routes }: TripRoutesProps) => {
   if (!routes.length)
     return <p className="text-sm text-muted">В рейсе пока нет маршрутов.</p>

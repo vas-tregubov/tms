@@ -1,4 +1,4 @@
-import type { Route } from '@/entities/route'
+import type { RouteSummary } from '@/entities/route'
 import { getRouteStatusOption } from '@/entities/route'
 
 import ActionMenu, { ActionMenuItem } from '@/shared/ui/action-menu'
@@ -6,7 +6,7 @@ import StatusBadge from '@/shared/ui/status-badge'
 import Table, { TableCell, TableRow } from '@/shared/ui/table'
 
 type DraftRoutesProps = {
-  routes: Route[]
+  routes: RouteSummary[]
   disabled: boolean
   onRemove: (id: string) => void
   onView: (id: string) => void

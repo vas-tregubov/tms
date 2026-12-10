@@ -1,174 +1,91 @@
-import { fireEvent, render, screen, within } from '@testing-library/react'
-import { afterAll, beforeAll, beforeEach, expect, it, vi } from 'vitest'
+import {
+  httpPage,
+  installDialogTestMethods,
+  makeTripStore,
+  tripFixtureResponse,
+  tripRoutes,
+} from '@/test/tripFixtures'
+import { fireEvent, render, screen, waitFor } from '@testing-library/react'
+import { Provider } from 'react-redux'
+import { afterEach, beforeEach, expect, it, vi } from 'vitest'
 
-import { type Route, useGetRoutesQuery } from '@/entities/route'
+import { baseApi } from '@/shared/api'
 
 import RouteSelector from './RouteSelector'
 
-vi.mock('@/entities/route', async (importOriginal) => ({
-  ...(await importOriginal<typeof import('@/entities/route')>()),
-  useGetRoutesQuery: vi.fn(),
-}))
-const methods = ['showModal', 'close'] as const
-const originals = methods.map((name) =>
-  Object.getOwnPropertyDescriptor(HTMLDialogElement.prototype, name),
-)
-beforeAll(() =>
-  methods.forEach((name) =>
-    Object.defineProperty(HTMLDialogElement.prototype, name, {
-      configurable: true,
-      value: function (this: HTMLDialogElement) {
-        this.open = name === 'showModal'
-      },
-    }),
-  ),
-)
-afterAll(() =>
-  methods.forEach((name, index) => {
-    const descriptor = originals[index]
-    if (descriptor)
-      Object.defineProperty(HTMLDialogElement.prototype, name, descriptor)
-    else Reflect.deleteProperty(HTMLDialogElement.prototype, name)
-  }),
-)
-const data: Route[] = (
-  ['created', 'created', 'assigned', 'intransit', 'completed'] as const
-).map((status, index) => ({
-  id: `route-${index}`,
-  number: `MR-90000${index}`,
-  date: '2026-11-02',
-  startPoint: { id: 'start', name: 'РЦ', address: '' },
-  endPoint: { id: 'end', name: 'Склад', address: '' },
-  startTime: '08:00',
-  endTime: '18:00',
-  status,
-}))
-beforeEach(() =>
-  vi.mocked(useGetRoutesQuery).mockReturnValue({
-    data,
-    isLoading: false,
-    isFetching: false,
-    isError: false,
-    refetch: vi.fn(),
-  } as ReturnType<typeof useGetRoutesQuery>),
-)
-it('hides unrelated assigned/intransit/completed Routes and keeps added created Routes disabled', () => {
-  render(
-    <RouteSelector addedIds={['route-1']} onClose={vi.fn()} onAdd={vi.fn()} />,
-  )
-  expect(screen.queryByRole('combobox', { name: 'Статус' })).toBeNull()
-  const table = within(screen.getByRole('table', { name: 'Выбор маршрутов' }))
-  for (const number of ['MR-900002', 'MR-900003', 'MR-900004'])
-    expect(table.queryByText(number)).toBeNull()
-  expect(
-    table
-      .getByRole('checkbox', { name: 'Выбрать MR-900001' })
-      .hasAttribute('disabled'),
-  ).toBe(true)
-  expect(table.getByText('Уже добавлен')).toBeTruthy()
-  expect(
-    table
-      .getByRole('checkbox', { name: 'Выбрать MR-900000' })
-      .hasAttribute('disabled'),
-  ).toBe(false)
-  expect(
-    screen
-      .getByRole('button', { name: 'Добавить в рейс' })
-      .hasAttribute('disabled'),
-  ).toBe(true)
+installDialogTestMethods()
+let store: ReturnType<typeof makeTripStore>
+const fetch = vi.fn<typeof globalThis.fetch>()
+beforeEach(() => {
+  store = makeTripStore()
+  fetch
+    .mockReset()
+    .mockImplementation((input) => tripFixtureResponse(input as Request))
+  vi.stubGlobal('fetch', fetch)
 })
-it('resets all filters while preserving checkbox selection and existing draft Routes', () => {
-  const onAdd = vi.fn()
+afterEach(() => {
+  store.dispatch(baseApi.util.resetApiState())
+  vi.unstubAllGlobals()
+})
+
+it('requests available server Routes and prevents adding an already selected Route twice', async () => {
+  const add = vi.fn()
   render(
-    <RouteSelector addedIds={['route-1']} onClose={vi.fn()} onAdd={onAdd} />,
+    <Provider store={store}>
+      <RouteSelector
+        addedIds={[tripRoutes[0].id]}
+        onClose={vi.fn()}
+        onAdd={add}
+      />
+    </Provider>,
   )
-  fireEvent.click(screen.getByRole('checkbox', { name: 'Выбрать MR-900000' }))
-  expect(data[0].status).toBe('created')
-  fireEvent.change(screen.getByRole('searchbox', { name: 'Поиск' }), {
-    target: { value: 'missing' },
+  const alreadyAdded = await screen.findByRole('checkbox', {
+    name: `Выбрать ${tripRoutes[0].number}`,
   })
-  fireEvent.change(screen.getByLabelText('Начальная дата'), {
-    target: { value: '2030-01-01' },
-  })
-  fireEvent.change(screen.getByLabelText('Конечная дата'), {
-    target: { value: '2030-02-01' },
-  })
-  fireEvent.click(screen.getByRole('button', { name: 'Сбросить фильтры' }))
-  for (const name of ['Начальная дата', 'Конечная дата'])
-    expect((screen.getByLabelText(name) as HTMLInputElement).value).toBe('')
-  expect(
-    (screen.getByRole('searchbox', { name: 'Поиск' }) as HTMLInputElement)
-      .value,
-  ).toBe('')
-  expect(
-    (
-      screen.getByRole('checkbox', {
-        name: 'Выбрать MR-900000',
-      }) as HTMLInputElement
-    ).checked,
-  ).toBe(true)
-  expect(screen.getByText('Выбрано: 1')).toBeTruthy()
-  expect(
-    screen
-      .getByRole('checkbox', { name: 'Выбрать MR-900001' })
-      .hasAttribute('disabled'),
-  ).toBe(true)
-  expect(onAdd).not.toHaveBeenCalled()
+  expect((alreadyAdded as HTMLInputElement).disabled).toBe(true)
+  fireEvent.click(
+    screen.getByRole('checkbox', { name: `Выбрать ${tripRoutes[1].number}` }),
+  )
   fireEvent.click(screen.getByRole('button', { name: 'Добавить в рейс' }))
-  expect(onAdd).toHaveBeenCalledWith(['route-0'])
-})
-
-it('rejects a selected Route that becomes assigned after the query refreshes', () => {
-  const onAdd = vi.fn()
-  const view = render(
-    <RouteSelector addedIds={[]} onClose={vi.fn()} onAdd={onAdd} />,
-  )
-  fireEvent.click(screen.getByRole('checkbox', { name: 'Выбрать MR-900000' }))
-  expect(screen.getByText('Выбрано: 1')).toBeTruthy()
-  expect(onAdd).not.toHaveBeenCalled()
-
-  vi.mocked(useGetRoutesQuery).mockReturnValue({
-    data: data.map((route) =>
-      route.id === 'route-0' ? { ...route, status: 'assigned' } : route,
-    ),
-    isLoading: false,
-    isFetching: false,
-    isError: false,
-    refetch: vi.fn(),
-  } as ReturnType<typeof useGetRoutesQuery>)
-  view.rerender(<RouteSelector addedIds={[]} onClose={vi.fn()} onAdd={onAdd} />)
+  expect(add).toHaveBeenCalledWith([tripRoutes[1].id])
   expect(
-    screen.queryByRole('checkbox', { name: 'Выбрать MR-900000' }),
-  ).toBeNull()
-  const add = screen.getByRole('button', { name: 'Добавить в рейс' })
-  expect(add.hasAttribute('disabled')).toBe(false)
-  fireEvent.click(add)
-
-  expect(onAdd).not.toHaveBeenCalled()
-  expect(screen.getByRole('alert').textContent).toBe(
-    'Выбранный маршрут уже недоступен. Проверьте выбор.',
-  )
+    new URL((fetch.mock.calls[0][0] as Request).url).searchParams.get('status'),
+  ).toBe('created')
 })
 
-it('shows a Routes loading error and retries through the query refetch', () => {
-  const refetch = vi.fn()
-  const onAdd = vi.fn()
-  vi.mocked(useGetRoutesQuery).mockReturnValue({
-    data: undefined,
-    isLoading: false,
-    isFetching: false,
-    isError: true,
-    refetch,
-  } as ReturnType<typeof useGetRoutesQuery>)
-  render(<RouteSelector addedIds={[]} onClose={vi.fn()} onAdd={onAdd} />)
-
-  expect(screen.getByRole('alert').textContent).toContain(
-    'Не удалось загрузить маршруты.',
+it('retains selection across server pages and delegates search to the backend', async () => {
+  fetch.mockImplementation(async (input) => {
+    const url = new URL((input as Request).url),
+      page = Number(url.searchParams.get('page'))
+    return Response.json(httpPage([tripRoutes[page - 1]], 11, page, 10))
+  })
+  const add = vi.fn()
+  render(
+    <Provider store={store}>
+      <RouteSelector addedIds={[]} onClose={vi.fn()} onAdd={add} />
+    </Provider>,
   )
-  expect(screen.queryByRole('table', { name: 'Выбор маршрутов' })).toBeNull()
-  const retry = screen.getByRole('button', { name: 'Повторить' })
-  expect(retry.hasAttribute('disabled')).toBe(false)
-  fireEvent.click(retry)
-  expect(refetch).toHaveBeenCalledOnce()
-  expect(onAdd).not.toHaveBeenCalled()
+  fireEvent.click(
+    await screen.findByRole('checkbox', {
+      name: `Выбрать ${tripRoutes[0].number}`,
+    }),
+  )
+  fireEvent.click(screen.getByRole('button', { name: 'Next page' }))
+  fireEvent.click(
+    await screen.findByRole('checkbox', {
+      name: `Выбрать ${tripRoutes[1].number}`,
+    }),
+  )
+  fireEvent.click(screen.getByRole('button', { name: 'Добавить в рейс' }))
+  expect(add).toHaveBeenCalledWith(tripRoutes.map((route) => route.id))
+  fireEvent.change(screen.getByRole('searchbox', { name: 'Поиск' }), {
+    target: { value: 'server search' },
+  })
+  await waitFor(() =>
+    expect(
+      Object.fromEntries(
+        new URL((fetch.mock.calls.at(-1)![0] as Request).url).searchParams,
+      ),
+    ).toMatchObject({ page: '1', search: 'server search' }),
+  )
 })

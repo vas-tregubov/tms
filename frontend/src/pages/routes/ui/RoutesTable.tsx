@@ -1,8 +1,8 @@
 import { Link, useLocation, useNavigate } from 'react-router'
 
 import {
-  type Route,
   ROUTE_STATUS_OPTIONS,
+  type RouteSummary,
   RouteTimeHelp,
 } from '@/entities/route'
 
@@ -11,7 +11,7 @@ import StatusBadge from '@/shared/ui/status-badge'
 import Table, { TableCell, TableRow } from '@/shared/ui/table'
 
 type RoutesTableProps = {
-  routes: Route[]
+  routes: RouteSummary[]
 }
 
 const RoutesTable = ({ routes }: RoutesTableProps) => {
@@ -114,7 +114,12 @@ const RoutesTable = ({ routes }: RoutesTableProps) => {
                       Открыть маршрут
                     </ActionMenuItem>
                     <ActionMenuItem
-                      disabled={route.status === 'completed'}
+                      disabled={
+                        route.status === 'completed' ||
+                        /^[0-9a-f]{8}-(?:[0-9a-f]{4}-){3}[0-9a-f]{12}$/i.test(
+                          route.id,
+                        )
+                      }
                       onClick={() =>
                         navigate(`${detailsUrl}/edit`, {
                           state: { routesSearch: search },

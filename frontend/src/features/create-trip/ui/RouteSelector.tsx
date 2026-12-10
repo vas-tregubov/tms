@@ -2,10 +2,13 @@ import { useState } from 'react'
 
 import { getRouteStatusOption, useGetRoutesQuery } from '@/entities/route'
 
+import ChevronLeftIcon from '@/shared/assets/icons/chevron-left.svg?react'
+import ChevronRightIcon from '@/shared/assets/icons/chevron-right.svg?react'
 import Button from '@/shared/ui/button'
 import DateRange from '@/shared/ui/date-range'
 import Loader from '@/shared/ui/loader'
 import Modal from '@/shared/ui/modal'
+import Pagination from '@/shared/ui/pagination'
 import SearchInput from '@/shared/ui/search-input'
 import StatusBadge from '@/shared/ui/status-badge'
 import Table, { TableCell, TableRow } from '@/shared/ui/table'
@@ -18,25 +21,23 @@ type RouteSelectorProps = {
   onAdd: (ids: string[]) => void
 }
 const RouteSelector = ({ addedIds, onClose, onAdd }: RouteSelectorProps) => {
-  const query = useGetRoutesQuery()
+  const [page, setPage] = useState(1)
   const [selected, setSelected] = useState<string[]>([])
   const [search, setSearch] = useState('')
   const [startDate, setStartDate] = useState('')
   const [endDate, setEndDate] = useState('')
   const [error, setError] = useState('')
   const [dateRangeResetKey, setDateRangeResetKey] = useState(0)
-  const text = search.trim().toLocaleLowerCase('ru-RU')
   const invalidRange = Boolean(startDate && endDate && startDate > endDate)
-  const routes = (query.data ?? []).filter(
-    (route) =>
-      (route.status === 'created' || addedIds.includes(route.id)) &&
-      (!text ||
-        [route.number, route.startPoint.name, route.endPoint.name].some(
-          (value) => value.toLocaleLowerCase('ru-RU').includes(text),
-        )) &&
-      (invalidRange || !startDate || route.date >= startDate) &&
-      (invalidRange || !endDate || route.date <= endDate),
-  )
+  const query = useGetRoutesQuery({
+    page,
+    limit: 10,
+    status: 'created',
+    search: search.trim() || undefined,
+    dateFrom: !invalidRange ? startDate || undefined : undefined,
+    dateTo: !invalidRange ? endDate || undefined : undefined,
+  })
+  const routes = query.currentData?.items ?? []
   const available = routes.filter(
     (route) => route.status === 'created' && !addedIds.includes(route.id),
   )
@@ -56,15 +57,7 @@ const RouteSelector = ({ addedIds, onClose, onAdd }: RouteSelectorProps) => {
             <Button
               disabled={!selected.length || query.isFetching || query.isError}
               onClick={() => {
-                if (
-                  selected.some(
-                    (id) =>
-                      !query.data?.some(
-                        (route) =>
-                          route.id === id && route.status === 'created',
-                      ) || addedIds.includes(id),
-                  )
-                ) {
+                if (selected.some((id) => addedIds.includes(id))) {
                   setError('Выбранный маршрут уже недоступен. Проверьте выбор.')
                   return
                 }
@@ -91,11 +84,17 @@ const RouteSelector = ({ addedIds, onClose, onAdd }: RouteSelectorProps) => {
               aria-labelledby="route-selector-date-label"
               startInputProps={{
                 value: startDate,
-                onChange: (event) => setStartDate(event.target.value),
+                onChange: (event) => {
+                  setStartDate(event.target.value)
+                  setPage(1)
+                },
               }}
               endInputProps={{
                 value: endDate,
-                onChange: (event) => setEndDate(event.target.value),
+                onChange: (event) => {
+                  setEndDate(event.target.value)
+                  setPage(1)
+                },
               }}
             />
           </div>
@@ -110,8 +109,14 @@ const RouteSelector = ({ addedIds, onClose, onAdd }: RouteSelectorProps) => {
               id="route-selector-search"
               placeholder="Поиск по номеру маршрута или точке"
               value={search}
-              onChange={(event) => setSearch(event.target.value)}
-              onClear={() => setSearch('')}
+              onChange={(event) => {
+                setSearch(event.target.value)
+                setPage(1)
+              }}
+              onClear={() => {
+                setSearch('')
+                setPage(1)
+              }}
             />
           </div>
         </div>
@@ -123,6 +128,7 @@ const RouteSelector = ({ addedIds, onClose, onAdd }: RouteSelectorProps) => {
                 setSearch('')
                 setStartDate('')
                 setEndDate('')
+                setPage(1)
                 setDateRangeResetKey((key) => key + 1)
               }}
             >
@@ -140,7 +146,7 @@ const RouteSelector = ({ addedIds, onClose, onAdd }: RouteSelectorProps) => {
             {error}
           </p>
         )}
-        {query.isLoading ? (
+        {query.isLoading || (!query.currentData && query.isFetching) ? (
           <Loader label="Загрузка маршрутов" />
         ) : query.isError ? (
           <div role="alert">
@@ -246,6 +252,13 @@ const RouteSelector = ({ addedIds, onClose, onAdd }: RouteSelectorProps) => {
                 })}
               </tbody>
             </Table>
+            <Pagination
+              currentPage={page}
+              pageCount={Math.ceil((query.currentData?.total ?? 0) / 10)}
+              onPageChange={setPage}
+              previousIcon={<ChevronLeftIcon className="size-5" />}
+              nextIcon={<ChevronRightIcon className="size-5" />}
+            />
             {!routes.length && (
               <p role="status" className="text-sm text-muted">
                 Маршруты не найдены.

@@ -1,6 +1,13 @@
-import { baseApi } from '@/shared/api'
+import { baseApi, readAllPages } from '@/shared/api'
 
 import type { Route } from '../model/types'
+import type {
+  RouteListParams,
+  RouteListResponse,
+  RouteResponse,
+  RouteStatusHistoryItem,
+  RouteSummary,
+} from './httpTypes'
 import {
   createMockRoute,
   getMockRoutePoints,
@@ -18,11 +25,38 @@ const waitForMockResponse = () =>
   new Promise<void>((resolve) => setTimeout(resolve, 150))
 
 const routeApi = baseApi
-  .enhanceEndpoints({ addTagTypes: ['Route'] })
+  .enhanceEndpoints({ addTagTypes: ['Route', 'MockRoute'] })
   .injectEndpoints({
     endpoints: (build) => ({
-      getRoutes: build.query<Route[], void>({
+      getRoutes: build.query<RouteListResponse, RouteListParams>({
         providesTags: ['Route'],
+        query: (params) => ({ url: '/routes', params }),
+      }),
+      getHttpRouteById: build.query<RouteResponse, string>({
+        query: (id) => `/routes/${encodeURIComponent(id)}`,
+        providesTags: (_result, _error, id) => [{ type: 'Route', id }],
+      }),
+      getHttpRouteTimeline: build.query<RouteStatusHistoryItem[], string>({
+        queryFn: (id, _api, _options, query) =>
+          readAllPages<RouteStatusHistoryItem>(
+            query,
+            `/routes/${encodeURIComponent(id)}/status-history`,
+          ),
+        providesTags: ['Route'],
+      }),
+      getRoutesByIds: build.query<RouteSummary[], string[]>({
+        queryFn: async (ids, _api, _options, query) => {
+          const result = await Promise.all(
+            ids.map((id) => query(`/routes/${encodeURIComponent(id)}`)),
+          )
+          const failed = result.find((item) => item.error)
+          if (failed?.error) return { error: failed.error }
+          return { data: result.map((item) => item.data as RouteResponse) }
+        },
+        providesTags: ['Route'],
+      }),
+      getMockRoutes: build.query<Route[], void>({
+        providesTags: ['MockRoute'],
         queryFn: async () => {
           await waitForMockResponse()
           return { data: getMockRoutes() }
@@ -39,7 +73,7 @@ const routeApi = baseApi
           await waitForMockResponse()
           return { data: createMockRoute(input) }
         },
-        invalidatesTags: ['Route'],
+        invalidatesTags: ['MockRoute'],
       }),
       updateRoute: build.mutation<Route, UpdateRouteInput>({
         queryFn: async (input) => {
@@ -60,10 +94,10 @@ const routeApi = baseApi
             ? { data: route }
             : { error: { status: 404, message: 'Маршрут не найден' } }
         },
-        invalidatesTags: (result) => (result ? ['Route'] : []),
+        invalidatesTags: (result) => (result ? ['MockRoute'] : []),
       }),
       getRouteById: build.query<Route, string>({
-        providesTags: ['Route'],
+        providesTags: ['MockRoute'],
         queryFn: async (id) => {
           await waitForMockResponse()
           const route = getMockRoutes().find((item) => item.id === id)
@@ -90,6 +124,10 @@ const routeApi = baseApi
 
 export const {
   useGetRoutesQuery,
+  useGetHttpRouteByIdQuery,
+  useGetHttpRouteTimelineQuery,
+  useGetRoutesByIdsQuery,
+  useGetMockRoutesQuery,
   useGetRoutePointsQuery,
   useCreateRouteMutation,
   useUpdateRouteMutation,

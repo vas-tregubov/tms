@@ -1,7 +1,7 @@
 import { useState } from 'react'
 import { Link, useNavigate, useSearchParams } from 'react-router'
 
-import { useGetRoutesQuery } from '@/entities/route'
+import { ROUTE_STATUS_OPTIONS, useGetRoutesQuery } from '@/entities/route'
 
 import AddIcon from '@/shared/assets/icons/add.svg?react'
 import ChevronLeftIcon from '@/shared/assets/icons/chevron-left.svg?react'
@@ -10,8 +10,8 @@ import Breadcrumbs from '@/shared/ui/breadcrumbs'
 import Button from '@/shared/ui/button'
 import Loader from '@/shared/ui/loader'
 import Pagination from '@/shared/ui/pagination'
+import ResultIndicator from '@/shared/ui/result-indicator'
 
-import { filterRoutes } from '../lib/filterRoutes'
 import RoutesFilters from './RoutesFilters'
 import RoutesTable from './RoutesTable'
 
@@ -19,7 +19,6 @@ const PAGE_SIZE = 5
 
 const RoutesPage = () => {
   const navigate = useNavigate()
-  const { data: routes = [], isLoading, isError, refetch } = useGetRoutesQuery()
   const [searchParams, setSearchParams] = useSearchParams()
   const search = searchParams.get('search') ?? ''
   const startDate = searchParams.get('startDate') ?? ''
@@ -30,11 +29,26 @@ const RoutesPage = () => {
     Number.isSafeInteger(requestedPage) && requestedPage > 0 ? requestedPage : 1
   const [dateRangeResetKey, setDateRangeResetKey] = useState(0)
   const filters = { search, startDate, endDate, status }
-  const filteredRoutes = filterRoutes(routes, filters)
-  const pageCount = Math.ceil(filteredRoutes.length / PAGE_SIZE)
-  const page = Math.min(currentPage, Math.max(1, pageCount))
+  const validDateRange = !startDate || !endDate || startDate <= endDate
+  const {
+    currentData: data,
+    isFetching,
+    isError,
+    refetch,
+  } = useGetRoutesQuery({
+    page: currentPage,
+    limit: PAGE_SIZE,
+    search: search.trim() || undefined,
+    dateFrom: validDateRange ? startDate || undefined : undefined,
+    dateTo: validDateRange ? endDate || undefined : undefined,
+    status: ROUTE_STATUS_OPTIONS.find((option) => option.value === status)
+      ?.value,
+  })
+  const routes = data?.items ?? []
+  const pageCount = Math.ceil((data?.total ?? 0) / PAGE_SIZE)
+  const page = data?.page ?? currentPage
   const offset = (page - 1) * PAGE_SIZE
-  const visibleRoutes = filteredRoutes.slice(offset, offset + PAGE_SIZE)
+  const hasFilters = Boolean(search.trim() || startDate || endDate || status)
 
   const updateFilter = (
     name: 'search' | 'startDate' | 'endDate' | 'status',
@@ -112,29 +126,55 @@ const RoutesPage = () => {
         }}
       />
 
-      {isLoading ? (
+      {isError && (
+        <div
+          role="alert"
+          className="flex flex-col items-center justify-center gap-3 py-10 text-center"
+        >
+          <ResultIndicator variant="error" />
+          <p>Не удалось загрузить маршруты</p>
+          <Button onClick={() => refetch()}>Повторить попытку</Button>
+        </div>
+      )}
+      {!data && isFetching ? (
         <div className="flex justify-center py-10">
           <Loader label="Загрузка маршрутов" />
         </div>
-      ) : isError ? (
-        <div className="flex flex-col items-start gap-3">
-          <p role="alert">Не удалось загрузить маршруты.</p>
-          <Button onClick={() => refetch()}>Попробовать ещё раз</Button>
-        </div>
-      ) : filteredRoutes.length === 0 ? (
-        <p role="status" className="py-10 text-center text-sm text-muted">
-          {routes.length === 0
-            ? 'Маршрутов пока нет.'
-            : 'По выбранным условиям маршруты не найдены.'}
-        </p>
+      ) : !data ? null : routes.length === 0 ? (
+        isError ? null : (
+          <div className="flex flex-col items-center justify-center gap-3 py-10 text-center">
+            <p role="status" className="text-sm text-muted">
+              {page > 1
+                ? 'На этой странице маршрутов нет.'
+                : hasFilters
+                  ? 'По выбранным условиям маршруты не найдены.'
+                  : 'Маршрутов пока нет'}
+            </p>
+            {page > 1 && (
+              <Button
+                onClick={() =>
+                  setSearchParams(
+                    (previous) => {
+                      const next = new URLSearchParams(previous)
+                      next.delete('page')
+                      return next
+                    },
+                    { replace: true },
+                  )
+                }
+              >
+                На первую страницу
+              </Button>
+            )}
+          </div>
+        )
       ) : (
         <>
-          <RoutesTable routes={visibleRoutes} />
+          <RoutesTable routes={routes} />
           <div className="flex items-center justify-between gap-3">
             <p className="text-xs leading-4 text-muted">
-              Показано {offset + 1}–
-              {Math.min(offset + PAGE_SIZE, filteredRoutes.length)} из{' '}
-              {filteredRoutes.length} маршрутов
+              Показано {offset + 1}–{offset + routes.length} из {data.total}{' '}
+              маршрутов
             </p>
             <Pagination
               aria-label="Страницы маршрутов"

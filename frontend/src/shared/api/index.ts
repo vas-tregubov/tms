@@ -1,2 +1,5 @@
 export { baseApi } from './baseApi'
 export type { ApiError } from './baseApi'
+export type { ApiError as HttpApiError, ValidationDetail } from './httpTypes'
+export { readAllPages } from './readAllPages'
+export type { Page } from './readAllPages'

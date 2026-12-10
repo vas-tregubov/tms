@@ -10,6 +10,7 @@ import svgr from 'vite-plugin-svgr'
 
 // More info at: https://storybook.js.org/docs/next/writing-tests/integrations/vitest-addon
 export default defineConfig({
+  server: { proxy: { '/api': 'http://localhost:3000' } },
   resolve: {
     alias: {
       '@': path.resolve(import.meta.dirname, 'src'),

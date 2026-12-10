@@ -1,6 +1,6 @@
 import { getTripStatusOption, type TripStatusRecord } from '@/entities/trip'
 
-import { formatRecordedDateTime } from '@/shared/lib/date-time'
+import { formatTripDateTime } from '@/shared/lib/date-time'
 import Button from '@/shared/ui/button'
 import Loader from '@/shared/ui/loader'
 import StatusBadge from '@/shared/ui/status-badge'
@@ -56,7 +56,7 @@ const TripHistory = ({ query }: TripHistoryProps) => {
               <TableRow key={`${record.status}-${record.occurredAt}`}>
                 <TableCell>
                   <span className="text-xs">
-                    {formatRecordedDateTime(record.occurredAt)}
+                    {formatTripDateTime(record.occurredAt)}
                   </span>
                 </TableCell>
                 <TableCell>

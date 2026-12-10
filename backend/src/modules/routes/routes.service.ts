@@ -3,6 +3,10 @@ import { isUUID } from 'class-validator';
 import { QueryFailedError } from 'typeorm';
 
 import { ApiException } from '../../infrastructure/http/api.exception';
+import {
+  paginationOffset,
+  PaginationQueryDto,
+} from '../../infrastructure/http/list-query.dto';
 import { RequestValidationException } from '../../infrastructure/http/request-validation.pipe';
 import { CreateRouteDto } from './dto/create-route.dto';
 import { ListRoutesQueryDto } from './dto/list-routes-query.dto';
@@ -69,6 +73,13 @@ export class RoutesService {
     const route = await this.routes.findById(id);
     if (!route) throw this.notFound();
     return toRouteResponse(route);
+  }
+
+  async history(id: string, query: PaginationQueryDto) {
+    paginationOffset(query);
+    const result = await this.routes.history(id, query);
+    if (!result) throw this.notFound();
+    return result;
   }
 
   async create(input: CreateRouteDto) {

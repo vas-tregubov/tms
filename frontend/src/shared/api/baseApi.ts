@@ -8,9 +8,13 @@ import {
 
 import { config } from '@/shared/config'
 
+import type { ValidationDetail } from './httpTypes'
+
 export type ApiError = {
   status: FetchBaseQueryError['status']
   message: string
+  code?: string
+  details?: ValidationDetail[]
 }
 
 const httpBaseQuery = fetchBaseQuery({ baseUrl: config.apiBaseUrl })
@@ -34,7 +38,24 @@ const baseQuery: BaseQueryFn<string | FetchArgs, unknown, ApiError> = async (
     typeof data.message === 'string'
       ? data.message
       : 'The API request failed. Please try again.'
-  return { error: { status, message } }
+  return {
+    error: {
+      status,
+      message,
+      ...(typeof data === 'object' &&
+      data !== null &&
+      'code' in data &&
+      typeof data.code === 'string'
+        ? { code: data.code }
+        : {}),
+      ...(typeof data === 'object' &&
+      data !== null &&
+      'details' in data &&
+      Array.isArray(data.details)
+        ? { details: data.details as ValidationDetail[] }
+        : {}),
+    },
+  }
 }
 
 export const baseApi = createApi({

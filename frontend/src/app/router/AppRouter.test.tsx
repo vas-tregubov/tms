@@ -1,3 +1,4 @@
+import { tripFixtureResponse, tripResponse } from '@/test/tripFixtures'
 import {
   fireEvent,
   render as renderView,
@@ -7,7 +8,7 @@ import {
 import type { ReactNode } from 'react'
 import { Provider } from 'react-redux'
 import { MemoryRouter } from 'react-router'
-import { beforeEach, expect, it } from 'vitest'
+import { afterEach, beforeEach, expect, it, vi } from 'vitest'
 
 import AppRouter from '@/app/router'
 import { store } from '@/app/store'
@@ -16,6 +17,14 @@ import { baseApi } from '@/shared/api'
 
 beforeEach(() => {
   store.dispatch(baseApi.util.resetApiState())
+  vi.stubGlobal(
+    'fetch',
+    vi.fn((input: Request) => tripFixtureResponse(input)),
+  )
+})
+afterEach(() => {
+  store.dispatch(baseApi.util.resetApiState())
+  vi.unstubAllGlobals()
 })
 
 const render = (ui: ReactNode) =>
@@ -39,12 +48,12 @@ it('opens Home as the application entry point', () => {
 
 it('keeps Trip Details inside the shell with Trips active', async () => {
   render(
-    <MemoryRouter initialEntries={['/trips/trip-001']}>
+    <MemoryRouter initialEntries={[`/trips/${tripResponse.id}`]}>
       <AppRouter />
     </MemoryRouter>,
   )
   expect(
-    await screen.findByRole('heading', { name: 'Рейс TR-000123' }),
+    await screen.findByRole('heading', { name: `Рейс ${tripResponse.number}` }),
   ).toBeTruthy()
   expect(screen.getByRole('banner')).toBeTruthy()
   expect(

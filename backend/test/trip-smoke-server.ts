@@ -1,0 +1,109 @@
+import { randomUUID } from 'node:crypto';
+
+import type { INestApplication } from '@nestjs/common';
+import { Test } from '@nestjs/testing';
+import { DataSource } from 'typeorm';
+
+import { AppModule } from '../src/app.module';
+import { createDatabaseOptions } from '../src/infrastructure/database/database.config';
+import { CreateRoutePersistence1795824000000 } from '../src/infrastructure/database/migrations/1795824000000-CreateRoutePersistence';
+import { UnifyRoutePoints1796428800000 } from '../src/infrastructure/database/migrations/1796428800000-UnifyRoutePoints';
+import { CreateTripDirectories1796860800000 } from '../src/infrastructure/database/migrations/1796860800000-CreateTripDirectories';
+import { CreateTrips1796860801000 } from '../src/infrastructure/database/migrations/1796860801000-CreateTrips';
+import { DistributionCentersRepository } from '../src/modules/distribution-centers/distribution-centers.repository';
+import { DriverEntity } from '../src/modules/drivers/driver.entity';
+import { RoutesRepository } from '../src/modules/routes/routes.repository';
+import { VehicleEntity } from '../src/modules/vehicles/vehicle.entity';
+
+const start = async () => {
+  const options = createDatabaseOptions();
+  if (options.type !== 'postgres' || options.database !== 'tms_test')
+    throw new Error('Trip smoke server requires DB_NAME=tms_test');
+  const schema = `trip_smoke_${randomUUID().replaceAll('-', '')}`;
+  const source = new DataSource({
+    ...options,
+    schema,
+    extra: { options: `-c search_path=${schema},public` },
+    migrations: [
+      CreateRoutePersistence1795824000000,
+      UnifyRoutePoints1796428800000,
+      CreateTripDirectories1796860800000,
+      CreateTrips1796860801000,
+    ],
+  });
+  await source.initialize();
+  await source.query(`CREATE SCHEMA "${schema}"`);
+  let stopping = false;
+  let app: INestApplication | undefined;
+  const stop = async () => {
+    if (stopping) return;
+    stopping = true;
+    try {
+      if (source.isInitialized)
+        await source.query(`DROP SCHEMA "${schema}" CASCADE`);
+    } finally {
+      if (app) await app.close();
+      if (source.isInitialized) await source.destroy();
+    }
+  };
+  process.once('SIGINT', () => {
+    void stop().then(() => process.exit(0));
+  });
+  process.once('SIGTERM', () => {
+    void stop().then(() => process.exit(0));
+  });
+  try {
+    await source.runMigrations();
+    await source.getRepository(DriverEntity).save([
+      { firstName: 'Иван', lastName: 'Тестовый', phone: '+70000000101' },
+      { firstName: 'Пётр', lastName: 'Тестовый', phone: '+70000000102' },
+    ]);
+    await source.getRepository(VehicleEntity).save([
+      {
+        registrationNumber: 'SMOKE-1',
+        type: 'Van',
+        maxWeightKg: 1000,
+        maxVolumeM3: 10,
+        status: 'available',
+      },
+      {
+        registrationNumber: 'SMOKE-2',
+        type: 'Van',
+        maxWeightKg: 1000,
+        maxVolumeM3: 10,
+        status: 'available',
+      },
+    ]);
+    const point = await new DistributionCentersRepository(source).create({
+      name: 'Smoke Depot',
+      address: 'Test address',
+    });
+    for (let index = 0; index < 3; index += 1)
+      await new RoutesRepository(source).create({
+        date: '2026-12-10',
+        startPoint: { type: 'distribution-center', id: point.id },
+        endPoint: { type: 'distribution-center', id: point.id },
+        startTime: '09:00',
+        endTime: '10:00',
+      });
+    const module = await Test.createTestingModule({ imports: [AppModule] })
+      .overrideProvider(DataSource)
+      .useValue(source)
+      .compile();
+    app = module.createNestApplication();
+    app.setGlobalPrefix('api');
+    app.enableCors({ origin: 'http://127.0.0.1:4173' });
+    await app.listen(55441, '127.0.0.1');
+    console.log('Trip smoke API ready on 127.0.0.1:55441');
+  } catch (error) {
+    await stop();
+    throw error;
+  }
+};
+
+void start().catch(() => {
+  console.error(
+    'Trip smoke server failed. Check the test database configuration.',
+  );
+  process.exitCode = 1;
+});

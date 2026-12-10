@@ -43,9 +43,15 @@ const CreateTripPage = () => {
           </p>
         </div>
       </div>
+      {references.isError && references.data && (
+        <p role="alert">
+          Не удалось обновить водителей и транспорт.{' '}
+          <Button onClick={() => references.refetch()}>Повторить</Button>
+        </p>
+      )}
       {references.isLoading ? (
         <Loader label="Загрузка данных для создания рейса" />
-      ) : references.isError || !references.data ? (
+      ) : !references.data ? (
         <div role="alert">
           Не удалось загрузить водителей и транспорт.{' '}
           <Button onClick={() => references.refetch()}>Повторить</Button>

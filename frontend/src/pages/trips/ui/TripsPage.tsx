@@ -1,7 +1,7 @@
 import { useState } from 'react'
 import { Link, useNavigate, useSearchParams } from 'react-router'
 
-import { useGetTripsQuery } from '@/entities/trip'
+import { TRIP_STATUS_OPTIONS, useGetTripsQuery } from '@/entities/trip'
 
 import AddIcon from '@/shared/assets/icons/add.svg?react'
 import ChevronLeftIcon from '@/shared/assets/icons/chevron-left.svg?react'
@@ -10,8 +10,8 @@ import Breadcrumbs from '@/shared/ui/breadcrumbs'
 import Button from '@/shared/ui/button'
 import Loader from '@/shared/ui/loader'
 import Pagination from '@/shared/ui/pagination'
+import ResultIndicator from '@/shared/ui/result-indicator'
 
-import { filterTrips } from '../lib/filterTrips'
 import TripsFilters from './TripsFilters'
 import TripsTable from './TripsTable'
 
@@ -19,7 +19,6 @@ const PAGE_SIZE = 5
 
 const TripsPage = () => {
   const navigate = useNavigate()
-  const { data: trips = [], isLoading, isError, refetch } = useGetTripsQuery()
   const [searchParams, setSearchParams] = useSearchParams()
   const search = searchParams.get('search') ?? ''
   const startDate = searchParams.get('startDate') ?? ''
@@ -30,11 +29,26 @@ const TripsPage = () => {
     Number.isSafeInteger(requestedPage) && requestedPage > 0 ? requestedPage : 1
   const [dateRangeResetKey, setDateRangeResetKey] = useState(0)
   const filters = { search, startDate, endDate, status }
-  const filteredTrips = filterTrips(trips, filters)
-  const pageCount = Math.ceil(filteredTrips.length / PAGE_SIZE)
-  const page = Math.min(currentPage, Math.max(1, pageCount))
+  const validDateRange = !startDate || !endDate || startDate <= endDate
+  const {
+    currentData: data,
+    isFetching,
+    isError,
+    refetch,
+  } = useGetTripsQuery({
+    page: currentPage,
+    limit: PAGE_SIZE,
+    search: search.trim() || undefined,
+    dateFrom: validDateRange ? startDate || undefined : undefined,
+    dateTo: validDateRange ? endDate || undefined : undefined,
+    status: TRIP_STATUS_OPTIONS.find((option) => option.value === status)
+      ?.value,
+  })
+  const trips = data?.items ?? []
+  const pageCount = Math.ceil((data?.total ?? 0) / PAGE_SIZE)
+  const page = data?.page ?? currentPage
   const offset = (page - 1) * PAGE_SIZE
-  const visibleTrips = filteredTrips.slice(offset, offset + PAGE_SIZE)
+  const hasFilters = Boolean(search.trim() || startDate || endDate || status)
 
   const updateFilter = (
     name: 'search' | 'startDate' | 'endDate' | 'status',
@@ -112,29 +126,55 @@ const TripsPage = () => {
         }}
       />
 
-      {isLoading ? (
+      {isError && (
+        <div
+          role="alert"
+          className="flex flex-col items-center justify-center gap-3 py-10 text-center"
+        >
+          <ResultIndicator variant="error" />
+          <p>Не удалось загрузить рейсы</p>
+          <Button onClick={() => refetch()}>Повторить попытку</Button>
+        </div>
+      )}
+      {!data && isFetching ? (
         <div className="flex justify-center py-10">
           <Loader label="Загрузка рейсов" />
         </div>
-      ) : isError ? (
-        <div className="flex flex-col items-start gap-3">
-          <p role="alert">Не удалось загрузить рейсы.</p>
-          <Button onClick={() => refetch()}>Попробовать ещё раз</Button>
-        </div>
-      ) : filteredTrips.length === 0 ? (
-        <p role="status" className="py-10 text-center text-sm text-muted">
-          {trips.length === 0
-            ? 'Рейсов пока нет.'
-            : 'По выбранным условиям рейсы не найдены.'}
-        </p>
+      ) : !data ? null : trips.length === 0 ? (
+        isError ? null : (
+          <div className="flex flex-col items-center justify-center gap-3 py-10 text-center">
+            <p role="status" className="text-sm text-muted">
+              {page > 1
+                ? 'На этой странице рейсов нет.'
+                : hasFilters
+                  ? 'По выбранным условиям рейсы не найдены.'
+                  : 'Маршрутов пока нет'}
+            </p>
+            {page > 1 && (
+              <Button
+                onClick={() =>
+                  setSearchParams(
+                    (previous) => {
+                      const next = new URLSearchParams(previous)
+                      next.delete('page')
+                      return next
+                    },
+                    { replace: true },
+                  )
+                }
+              >
+                На первую страницу
+              </Button>
+            )}
+          </div>
+        )
       ) : (
         <>
-          <TripsTable trips={visibleTrips} />
+          <TripsTable trips={trips} />
           <div className="flex items-center justify-between gap-3">
             <p className="text-xs leading-4 text-muted">
-              Показано {offset + 1}–
-              {Math.min(offset + PAGE_SIZE, filteredTrips.length)} из{' '}
-              {filteredTrips.length} рейсов
+              Показано {offset + 1}–{offset + trips.length} из {data.total}{' '}
+              рейсов
             </p>
             <Pagination
               aria-label="Страницы рейсов"

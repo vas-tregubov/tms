@@ -5,9 +5,13 @@ import { parseEnv } from 'node:util';
 import type { DataSourceOptions } from 'typeorm';
 
 import { DistributionCenterEntity } from '../../modules/distribution-centers/distribution-center.entity';
+import { DriverEntity } from '../../modules/drivers/driver.entity';
 import { LogisticsPointEntity } from '../../modules/logistics-points/logistics-point.entity';
 import { PointEntity } from '../../modules/points/point.entity';
 import { RouteEntity } from '../../modules/routes/route.entity';
+import { TripRouteEntity } from '../../modules/trips/trip-route.entity';
+import { TripEntity } from '../../modules/trips/trip.entity';
+import { VehicleEntity } from '../../modules/vehicles/vehicle.entity';
 
 export const readDatabaseOptions = (
   environment: NodeJS.ProcessEnv,
@@ -40,6 +44,10 @@ export const readDatabaseOptions = (
       DistributionCenterEntity,
       LogisticsPointEntity,
       RouteEntity,
+      DriverEntity,
+      VehicleEntity,
+      TripEntity,
+      TripRouteEntity,
     ],
     migrations: [resolve(__dirname, 'migrations', '*.js')],
     synchronize: false,

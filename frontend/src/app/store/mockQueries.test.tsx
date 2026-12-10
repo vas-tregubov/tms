@@ -4,12 +4,11 @@ import { Provider } from 'react-redux'
 import { afterEach, beforeEach, expect, it, vi } from 'vitest'
 
 import {
-  useGetRouteByIdQuery,
   useGetMockRoutesQuery,
+  useGetRouteByIdQuery,
   useGetRouteTimelineQuery,
   useUpdateRouteMutation,
 } from '@/entities/route'
-import { useGetTripByIdQuery, useGetTripsQuery } from '@/entities/trip'
 
 import { baseApi } from '@/shared/api'
 
@@ -35,60 +34,20 @@ afterEach(async () => {
   vi.useRealTimers()
 })
 
-it('loads consistent Routes and Trips lists asynchronously through the app store', async () => {
-  const { result } = renderHook(
-    () => ({ routes: useGetMockRoutesQuery(), trips: useGetTripsQuery() }),
-    { wrapper },
-  )
-
-  expect(result.current.routes.isLoading).toBe(true)
-  expect(result.current.trips.isLoading).toBe(true)
-  expect(result.current.routes.data).toBeUndefined()
-
+it('loads remaining Route demo data asynchronously through the app store', async () => {
+  const { result } = renderHook(() => useGetMockRoutesQuery(), { wrapper })
+  expect(result.current.isLoading).toBe(true)
   await act(async () => {
     await vi.advanceTimersByTimeAsync(200)
   })
-
-  expect(result.current.routes.isSuccess).toBe(true)
-  expect(result.current.trips.isSuccess).toBe(true)
-  const routes = result.current.routes.data!
-  const trips = result.current.trips.data!
-  expect(routes.length).toBeGreaterThan(0)
-  expect(trips.length).toBeGreaterThan(0)
-  const memberships = trips.flatMap((trip) =>
-    trip.routes.map((route) => route.id),
-  )
-  expect(new Set(memberships).size).toBe(memberships.length)
-  expect(
-    routes
-      .filter((route) => route.status === 'created')
-      .some((route) => !memberships.includes(route.id)),
-  ).toBe(true)
-  for (const trip of trips) {
-    for (const route of trip.routes) {
-      const listedRoute = routes.find((item) => item.id === route.id)
-      expect(listedRoute).toBeDefined()
-      expect(route.status).not.toBe('created')
-      // Nested Trip snapshots may omit optional detail-only fields such as comment.
-      expect(route).toMatchObject({
-        id: listedRoute!.id,
-        number: listedRoute!.number,
-        date: listedRoute!.date,
-        startPoint: listedRoute!.startPoint,
-        endPoint: listedRoute!.endPoint,
-        startTime: listedRoute!.startTime,
-        endTime: listedRoute!.endTime,
-        status: listedRoute!.status,
-      })
-    }
-  }
+  expect(result.current.isSuccess).toBe(true)
+  expect(result.current.data!.length).toBeGreaterThan(0)
 })
 
-it('returns the entity requested by its opaque Route or Trip ID', async () => {
+it('returns the demo Route requested by its opaque ID', async () => {
   const { result } = renderHook(
     () => ({
       route: useGetRouteByIdQuery('route-002'),
-      trip: useGetTripByIdQuery('trip-002'),
     }),
     { wrapper },
   )
@@ -99,8 +58,6 @@ it('returns the entity requested by its opaque Route or Trip ID', async () => {
 
   expect(result.current.route.isSuccess).toBe(true)
   expect(result.current.route.data?.id).toBe('route-002')
-  expect(result.current.trip.isSuccess).toBe(true)
-  expect(result.current.trip.data?.id).toBe('trip-002')
 })
 
 it('returns deterministic not-found errors instead of successful undefined data', async () => {
@@ -108,13 +65,11 @@ it('returns deterministic not-found errors instead of successful undefined data'
     () => ({
       route: useGetRouteByIdQuery('missing-route'),
       timeline: useGetRouteTimelineQuery('missing-route'),
-      trip: useGetTripByIdQuery('missing-trip'),
     }),
     { wrapper },
   )
 
   expect(result.current.route.isLoading).toBe(true)
-  expect(result.current.trip.isLoading).toBe(true)
 
   await act(async () => {
     await vi.advanceTimersByTimeAsync(200)
@@ -132,12 +87,6 @@ it('returns deterministic not-found errors instead of successful undefined data'
     message: 'Маршрут не найден',
   })
   expect(result.current.timeline.data).toBeUndefined()
-  expect(result.current.trip.isError).toBe(true)
-  expect(result.current.trip.error).toEqual({
-    status: 404,
-    message: 'Рейс не найден',
-  })
-  expect(result.current.trip.data).toBeUndefined()
 })
 
 it('returns a successful empty timeline for an existing Route with no mock timeline entry', async () => {

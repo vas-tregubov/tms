@@ -5,7 +5,7 @@ import type { PropsWithChildren } from 'react'
 import { Provider } from 'react-redux'
 import { afterEach, beforeEach, expect, it, vi } from 'vitest'
 
-import { useGetRouteByIdQuery, useGetRoutesQuery } from '@/entities/route'
+import { useGetRouteByIdQuery, useGetMockRoutesQuery } from '@/entities/route'
 import {
   createMockRoute,
   getMockRoutes,
@@ -131,7 +131,7 @@ it('refreshes subscribed Trip and Route queries after a successful create mutati
       return {
         create,
         mutation,
-        routes: useGetRoutesQuery(),
+        routes: useGetMockRoutesQuery(),
         route: useGetRouteByIdQuery('route-002'),
         trips: useGetTripsQuery(),
         trip: useGetTripByIdQuery(mutation.data?.id ?? skipToken),

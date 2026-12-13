@@ -5,7 +5,7 @@ import { afterEach, beforeEach, expect, it, vi } from 'vitest'
 
 import {
   useGetRouteByIdQuery,
-  useGetRoutesQuery,
+  useGetMockRoutesQuery,
   useGetRouteTimelineQuery,
   useUpdateRouteMutation,
 } from '@/entities/route'
@@ -37,7 +37,7 @@ afterEach(async () => {
 
 it('loads consistent Routes and Trips lists asynchronously through the app store', async () => {
   const { result } = renderHook(
-    () => ({ routes: useGetRoutesQuery(), trips: useGetTripsQuery() }),
+    () => ({ routes: useGetMockRoutesQuery(), trips: useGetTripsQuery() }),
     { wrapper },
   )
 

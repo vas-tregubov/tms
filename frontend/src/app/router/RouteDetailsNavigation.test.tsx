@@ -1,26 +1,44 @@
 import { fireEvent, render, screen, within } from '@testing-library/react'
 import { Provider } from 'react-redux'
 import { MemoryRouter, useLocation, useNavigate } from 'react-router'
-import { beforeEach, expect, it, vi } from 'vitest'
+import { afterEach, beforeEach, expect, it, vi } from 'vitest'
 
 import AppRouter from '@/app/router'
 import { store } from '@/app/store'
 
-import { type Route, useGetRoutesQuery } from '@/entities/route'
+import type { RouteSummary } from '@/entities/route'
 
 import { baseApi } from '@/shared/api'
 
-vi.mock('@/entities/route', async (importOriginal) => {
-  const actual = await importOriginal<typeof import('@/entities/route')>()
-  return { ...actual, useGetRoutesQuery: vi.fn(actual.useGetRoutesQuery) }
-})
-const actual =
-  await vi.importActual<typeof import('@/entities/route')>('@/entities/route')
-
+const fetch = vi.fn<typeof globalThis.fetch>()
 beforeEach(() => {
   store.dispatch(baseApi.util.resetApiState())
-  vi.mocked(useGetRoutesQuery).mockImplementation(actual.useGetRoutesQuery)
+  fetch
+    .mockReset()
+    .mockImplementation(async () =>
+      Response.json({ items: [selected], total: 1, page: 1, limit: 5 }),
+    )
+  vi.stubGlobal('fetch', fetch)
 })
+afterEach(() => vi.unstubAllGlobals())
+const selected: RouteSummary = {
+  id: 'route-001',
+  number: 'MR-000123',
+  date: '2026-11-02',
+  startPoint: {
+    id: 'test-start',
+    name: 'РЦ Северный',
+    type: 'distribution-center',
+  },
+  endPoint: {
+    id: 'test-end',
+    name: 'Логистический пункт Центральный',
+    type: 'logistics-point',
+  },
+  startTime: '09:00',
+  endTime: '10:30',
+  status: 'assigned',
+}
 
 const NavigationProbe = () => {
   const location = useLocation()
@@ -65,37 +83,25 @@ it('opens the selected list record by technical ID and retains its business numb
 it.each(['browser Back', 'breadcrumb'])(
   'restores URL-owned filters and page two after returning via %s',
   async (returnMethod) => {
-    const selected: Route = {
-      id: 'route-001',
-      number: 'MR-000123',
-      date: '2026-11-02',
-      startPoint: {
-        id: 'test-start',
-        name: 'РЦ Северный',
-        address: 'Складская, 1',
-      },
-      endPoint: {
-        id: 'test-end',
-        name: 'Логистический пункт Центральный',
-        address: 'Складская, 2',
-      },
-      startTime: '09:00',
-      endTime: '10:30',
-      status: 'assigned',
-    }
-    const data: Route[] = Array.from({ length: 7 }, (_, index) =>
+    const data: RouteSummary[] = Array.from({ length: 7 }, (_, index) =>
       index === 5
         ? selected
         : { ...selected, id: `list-only-${index}`, number: `MR-80000${index}` },
     )
-    vi.mocked(useGetRoutesQuery).mockReturnValue({
-      data,
-      isLoading: false,
-      isError: false,
-      refetch: vi.fn(),
-    } as ReturnType<typeof useGetRoutesQuery>)
+    fetch.mockImplementation(async (input) => {
+      const page = Number(
+        new URL((input as Request).url).searchParams.get('page'),
+      )
+      return Response.json({
+        items: data.slice((page - 1) * 5, page * 5),
+        total: data.length,
+        page,
+        limit: 5,
+      })
+    })
     renderApp()
 
+    await screen.findByRole('table')
     fireEvent.change(screen.getByRole('searchbox', { name: 'Поиск' }), {
       target: { value: 'Северный' },
     })
@@ -108,8 +114,9 @@ it.each(['browser Back', 'breadcrumb'])(
     fireEvent.change(screen.getByLabelText('Конечная дата'), {
       target: { value: '2026-11-02' },
     })
+    await screen.findByRole('table')
     fireEvent.click(screen.getByRole('button', { name: 'Next page' }))
-    expect(screen.getByText('Показано 6–7 из 7 маршрутов')).toBeTruthy()
+    expect(await screen.findByText('Показано 6–7 из 7 маршрутов')).toBeTruthy()
     const listUrl = screen.getByLabelText('Текущий URL').textContent!
     const params = new URLSearchParams(listUrl.split('?')[1])
     expect(Object.fromEntries(params)).toEqual({
@@ -160,7 +167,7 @@ it.each(['browser Back', 'breadcrumb'])(
     expect(
       (screen.getByLabelText('Конечная дата') as HTMLInputElement).value,
     ).toBe('2026-11-02')
-    expect(screen.getByText('Показано 6–7 из 7 маршрутов')).toBeTruthy()
+    expect(await screen.findByText('Показано 6–7 из 7 маршрутов')).toBeTruthy()
     expect(
       screen.getByRole('button', { name: '2' }).getAttribute('aria-current'),
     ).toBe('page')

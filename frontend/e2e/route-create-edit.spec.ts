@@ -1,8 +1,11 @@
 import { expect, test } from 'playwright/test'
 
-test('creates a Route, edits it and shows the updated record in Details and List', async ({
+test('creates and edits a mock Route while keeping the HTTP List independent', async ({
   page,
 }) => {
+  await page.route('**/api/routes?*', (route) =>
+    route.fulfill({ json: { items: [], total: 0, page: 1, limit: 5 } }),
+  )
   await page.goto('/routes/new')
   await page.getByLabel('Дата', { exact: true }).fill('2026-11-12')
   await page
@@ -119,14 +122,8 @@ test('creates a Route, edits it and shows the updated record in Details and List
     .getByRole('link', { name: 'Маршруты', exact: true })
     .click()
 
-  const row = page
-    .getByRole('table', { name: 'Маршруты', exact: true })
-    .getByRole('row')
-    .filter({ has: page.getByRole('link', { name: number, exact: true }) })
-  await expect(row).toHaveCount(1)
+  // Mock saves do not persist records to the real HTTP List.
   await expect(
-    row.getByRole('link', { name: number, exact: true }),
-  ).toHaveAttribute('href', detailsPath)
-  await expect(row.getByText('13.11.2026', { exact: true })).toBeVisible()
-  await expect(row.getByText('Создан', { exact: true })).toBeVisible()
+    page.getByText('Маршрутов пока нет', { exact: true }),
+  ).toBeVisible()
 })

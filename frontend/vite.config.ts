@@ -26,6 +26,7 @@ export default defineConfig({
         extends: true,
         test: {
           name: 'app',
+          env: { VITE_API_BASE_URL: 'http://api.example.test/api' },
           environment: 'jsdom',
           include: ['src/**/*.{test,spec}.{ts,tsx}'],
           setupFiles: ['./src/test/setup.ts'],

@@ -7,7 +7,12 @@ import DateRange from '@/shared/ui/date-range'
 import SearchInput from '@/shared/ui/search-input'
 import Select from '@/shared/ui/select'
 
-import type { RouteFilters } from '../lib/filterRoutes'
+type RouteFilters = {
+  search: string
+  startDate: string
+  endDate: string
+  status: string
+}
 
 type RoutesFiltersProps = {
   filters: RouteFilters

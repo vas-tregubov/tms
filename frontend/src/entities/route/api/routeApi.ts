@@ -1,6 +1,7 @@
 import { baseApi } from '@/shared/api'
 
 import type { Route } from '../model/types'
+import type { RouteListParams, RouteListResponse } from './httpTypes'
 import {
   createMockRoute,
   getMockRoutePoints,
@@ -18,11 +19,15 @@ const waitForMockResponse = () =>
   new Promise<void>((resolve) => setTimeout(resolve, 150))
 
 const routeApi = baseApi
-  .enhanceEndpoints({ addTagTypes: ['Route'] })
+  .enhanceEndpoints({ addTagTypes: ['Route', 'MockRoute'] })
   .injectEndpoints({
     endpoints: (build) => ({
-      getRoutes: build.query<Route[], void>({
+      getRoutes: build.query<RouteListResponse, RouteListParams>({
         providesTags: ['Route'],
+        query: (params) => ({ url: '/routes', params }),
+      }),
+      getMockRoutes: build.query<Route[], void>({
+        providesTags: ['MockRoute'],
         queryFn: async () => {
           await waitForMockResponse()
           return { data: getMockRoutes() }
@@ -39,7 +44,7 @@ const routeApi = baseApi
           await waitForMockResponse()
           return { data: createMockRoute(input) }
         },
-        invalidatesTags: ['Route'],
+        invalidatesTags: ['MockRoute'],
       }),
       updateRoute: build.mutation<Route, UpdateRouteInput>({
         queryFn: async (input) => {
@@ -60,10 +65,10 @@ const routeApi = baseApi
             ? { data: route }
             : { error: { status: 404, message: 'Маршрут не найден' } }
         },
-        invalidatesTags: (result) => (result ? ['Route'] : []),
+        invalidatesTags: (result) => (result ? ['MockRoute'] : []),
       }),
       getRouteById: build.query<Route, string>({
-        providesTags: ['Route'],
+        providesTags: ['MockRoute'],
         queryFn: async (id) => {
           await waitForMockResponse()
           const route = getMockRoutes().find((item) => item.id === id)
@@ -90,6 +95,7 @@ const routeApi = baseApi
 
 export const {
   useGetRoutesQuery,
+  useGetMockRoutesQuery,
   useGetRoutePointsQuery,
   useCreateRouteMutation,
   useUpdateRouteMutation,

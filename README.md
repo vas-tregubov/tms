@@ -39,6 +39,15 @@ Set `VITE_API_BASE_URL` in `frontend/.env.local` to the backend API base URL
 starting or building the frontend; missing configuration stops application startup.
 Frontend environment variables are public and must not contain secrets.
 
+With PostgreSQL running and `DB_NAME=tms_dev` configured, build the backend and
+apply migrations before starting NestJS. The migration CLI uses the compiled
+DataSource, and migrations do not run automatically:
+
+```bash
+npm --prefix backend run build
+npm --prefix backend run migration:run
+```
+
 Run the frontend and backend in separate terminals:
 
 ```bash

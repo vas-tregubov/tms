@@ -111,7 +111,7 @@ test('persists multiday Trips, ordered Routes and comments through the real API 
 
   await page.getByRole('button', { name: 'Редактировать', exact: true }).click()
   const edit = page.getByRole('dialog', {
-    name: 'Редактирование комментария рейса',
+    name: 'Редактирование рейса',
   })
   await edit
     .getByLabel('Комментарий / особые условия')

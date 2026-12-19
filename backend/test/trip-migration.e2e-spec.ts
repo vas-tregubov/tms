@@ -70,6 +70,34 @@ describe('Trip migrations (isolated PostgreSQL schema)', () => {
     await source.initialize();
     await source.runMigrations();
     expect(await source.showMigrations()).toBe(false);
+    await source.query(`
+      ALTER TABLE trip_status_history
+        DROP CONSTRAINT trip_status_history_from_status_check,
+        DROP CONSTRAINT trip_status_history_to_status_check,
+        DROP CONSTRAINT trip_status_history_author_check;
+      ALTER TABLE route_status_history
+        DROP CONSTRAINT route_status_history_from_status_check,
+        DROP CONSTRAINT route_status_history_to_status_check,
+        DROP CONSTRAINT route_status_history_author_check;
+    `);
+    const repairRunner = source.createQueryRunner();
+    try {
+      await repairRunner.connect();
+      await new CreateStatusHistory1798934400000().up(repairRunner);
+    } finally {
+      await repairRunner.release();
+    }
+    const historyChecks = await source.query<{ conname: string }[]>(
+      "SELECT conname FROM pg_constraint WHERE conrelid IN ('trip_status_history'::regclass, 'route_status_history'::regclass) AND contype = 'c' ORDER BY conname",
+    );
+    expect(historyChecks.map(({ conname }) => conname)).toEqual([
+      'route_status_history_author_check',
+      'route_status_history_from_status_check',
+      'route_status_history_to_status_check',
+      'trip_status_history_author_check',
+      'trip_status_history_from_status_check',
+      'trip_status_history_to_status_check',
+    ]);
     for (let index = 0; index < 5; index += 1) await source.undoLastMigration();
     expect(
       await source.getRepository(RouteEntity).findOneByOrFail({ id: route.id }),

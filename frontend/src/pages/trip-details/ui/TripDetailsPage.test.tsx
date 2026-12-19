@@ -146,6 +146,54 @@ it('offers available Routes from pages beyond the first hundred', async () => {
   })
 })
 
+it('shows an error and retries loading available Routes', async () => {
+  let routeRequests = 0
+  fetch.mockImplementation(async (input) => {
+    const url = new URL((input as Request).url)
+    if (
+      url.pathname === '/api/routes' &&
+      url.searchParams.get('status') === 'created'
+    ) {
+      routeRequests += 1
+      if (routeRequests === 1)
+        return Response.json(
+          { code: 'INTERNAL_ERROR', message: 'Unavailable' },
+          { status: 500 },
+        )
+      return Response.json(
+        httpPage(
+          [
+            {
+              ...tripRoutes[0],
+              id: '00000000-0000-4000-8000-000000000099',
+              number: 'MR-900099',
+            },
+          ],
+          1,
+          1,
+          100,
+        ),
+      )
+    }
+    return tripFixtureResponse(input as Request)
+  })
+  renderPage()
+  fireEvent.click(await screen.findByRole('button', { name: 'Редактировать' }))
+  const dialog = screen.getByRole('dialog', {
+    name: 'Редактирование рейса',
+  })
+  expect((await within(dialog).findByRole('alert')).textContent).toContain(
+    'Не удалось загрузить доступные маршруты',
+  )
+  fireEvent.click(
+    within(dialog).getByRole('button', { name: 'Повторить попытку' }),
+  )
+  await within(dialog).findByRole('option', {
+    name: /MR-900099/,
+  })
+  expect(routeRequests).toBe(2)
+})
+
 it('shows not found for a missing server UUID', async () => {
   renderPage('00000000-0000-4000-8000-000000000999')
   await screen.findByRole('heading', { name: 'Рейс не найден' })

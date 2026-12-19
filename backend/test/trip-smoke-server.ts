@@ -37,8 +37,6 @@ const start = async () => {
       CreateStatusHistory1798934400000,
     ],
   });
-  await source.initialize();
-  await source.query(`CREATE SCHEMA "${schema}"`);
   let stopping = false;
   let app: INestApplication | undefined;
   const stop = async () => {
@@ -46,10 +44,13 @@ const start = async () => {
     stopping = true;
     try {
       if (source.isInitialized)
-        await source.query(`DROP SCHEMA "${schema}" CASCADE`);
+        await source.query(`DROP SCHEMA IF EXISTS "${schema}" CASCADE`);
     } finally {
-      if (app) await app.close();
-      if (source.isInitialized) await source.destroy();
+      try {
+        if (app) await app.close();
+      } finally {
+        if (source.isInitialized) await source.destroy();
+      }
     }
   };
   process.once('SIGINT', () => {
@@ -59,6 +60,8 @@ const start = async () => {
     void stop().then(() => process.exit(0));
   });
   try {
+    await source.initialize();
+    await source.query(`CREATE SCHEMA "${schema}"`);
     await source.runMigrations();
     await source.getRepository(DriverEntity).save([
       { firstName: 'Иван', lastName: 'Тестовый', phone: '+70000000101' },

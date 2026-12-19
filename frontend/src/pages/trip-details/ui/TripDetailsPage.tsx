@@ -21,6 +21,7 @@ import DateInput from '@/shared/ui/date-input'
 import Input from '@/shared/ui/input'
 import Loader from '@/shared/ui/loader'
 import Modal from '@/shared/ui/modal'
+import ResultIndicator from '@/shared/ui/result-indicator'
 import Select from '@/shared/ui/select'
 import StatusBadge from '@/shared/ui/status-badge'
 
@@ -331,6 +332,23 @@ const TripDetailsPage = () => {
                 Маршруты в порядке выполнения
               </legend>
               {routeOptions.isLoading && <p>Загрузка маршрутов…</p>}
+              {routeOptions.isError && !routeOptions.data && (
+                <div
+                  role="alert"
+                  className="flex flex-col items-center justify-center gap-3 py-6 text-center"
+                >
+                  <ResultIndicator variant="error" />
+                  <p>Не удалось загрузить доступные маршруты</p>
+                  <Button
+                    disabled={routeOptions.isFetching}
+                    onClick={() => void routeOptions.refetch()}
+                  >
+                    {routeOptions.isFetching
+                      ? 'Загрузка…'
+                      : 'Повторить попытку'}
+                  </Button>
+                </div>
+              )}
               <ol className="flex flex-col gap-2">
                 {draft.routeIds.map((id, index) => {
                   const route = [
@@ -415,7 +433,11 @@ const TripDetailsPage = () => {
               <Select
                 label="Добавить маршрут"
                 defaultValue=""
-                disabled={update.isLoading || routeOptions.isLoading}
+                disabled={
+                  update.isLoading ||
+                  routeOptions.isLoading ||
+                  (routeOptions.isError && !routeOptions.data)
+                }
                 onChange={(event) => {
                   const id = event.target.value
                   if (id && !draft.routeIds.includes(id))

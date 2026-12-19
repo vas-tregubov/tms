@@ -25,6 +25,56 @@ export class CreateStatusHistory1798934400000 implements MigrationInterface {
         comment text
       );
       CREATE INDEX IF NOT EXISTS route_history_order ON route_status_history(route_id, occurred_at, id);
+      DO $$ BEGIN
+        IF NOT EXISTS (
+          SELECT 1 FROM pg_constraint
+          WHERE conrelid = 'trip_status_history'::regclass
+            AND conname = 'trip_status_history_from_status_check'
+        ) THEN
+          ALTER TABLE trip_status_history ADD CONSTRAINT trip_status_history_from_status_check
+            CHECK (from_status IN ('created', 'assigned', 'intransit', 'completed'));
+        END IF;
+        IF NOT EXISTS (
+          SELECT 1 FROM pg_constraint
+          WHERE conrelid = 'trip_status_history'::regclass
+            AND conname = 'trip_status_history_to_status_check'
+        ) THEN
+          ALTER TABLE trip_status_history ADD CONSTRAINT trip_status_history_to_status_check
+            CHECK (to_status IN ('created', 'assigned', 'intransit', 'completed'));
+        END IF;
+        IF NOT EXISTS (
+          SELECT 1 FROM pg_constraint
+          WHERE conrelid = 'trip_status_history'::regclass
+            AND conname = 'trip_status_history_author_check'
+        ) THEN
+          ALTER TABLE trip_status_history ADD CONSTRAINT trip_status_history_author_check
+            CHECK (btrim(author) <> '');
+        END IF;
+        IF NOT EXISTS (
+          SELECT 1 FROM pg_constraint
+          WHERE conrelid = 'route_status_history'::regclass
+            AND conname = 'route_status_history_from_status_check'
+        ) THEN
+          ALTER TABLE route_status_history ADD CONSTRAINT route_status_history_from_status_check
+            CHECK (from_status IN ('created', 'assigned', 'intransit', 'completed'));
+        END IF;
+        IF NOT EXISTS (
+          SELECT 1 FROM pg_constraint
+          WHERE conrelid = 'route_status_history'::regclass
+            AND conname = 'route_status_history_to_status_check'
+        ) THEN
+          ALTER TABLE route_status_history ADD CONSTRAINT route_status_history_to_status_check
+            CHECK (to_status IN ('created', 'assigned', 'intransit', 'completed'));
+        END IF;
+        IF NOT EXISTS (
+          SELECT 1 FROM pg_constraint
+          WHERE conrelid = 'route_status_history'::regclass
+            AND conname = 'route_status_history_author_check'
+        ) THEN
+          ALTER TABLE route_status_history ADD CONSTRAINT route_status_history_author_check
+            CHECK (btrim(author) <> '');
+        END IF;
+      END $$;
       CREATE OR REPLACE FUNCTION retain_status_history() RETURNS trigger LANGUAGE plpgsql AS $$
       BEGIN RAISE EXCEPTION 'Status history is append-only' USING ERRCODE = '23514'; END $$;
       DO $$ BEGIN

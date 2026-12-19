@@ -1,7 +1,7 @@
 import { IsDateString, IsIn, Matches, ValidateIf } from 'class-validator';
 
 import { ListQueryDto } from '../../../infrastructure/http/list-query.dto';
-import type { TripStatus } from '../trip-route.entity';
+import type { TripStatus } from '../trip.entity';
 
 export class ListTripsQueryDto extends ListQueryDto {
   @ValidateIf((_, value: unknown) => value !== undefined)

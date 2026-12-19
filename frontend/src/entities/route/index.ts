@@ -2,14 +2,12 @@ export type { Route, RouteStatus } from './model/types'
 export {
   useGetRoutesQuery,
   useGetHttpRouteByIdQuery,
-  useGetHttpRouteTimelineQuery,
   useGetRoutesByIdsQuery,
   useGetMockRoutesQuery,
   useGetRoutePointsQuery,
   useCreateRouteMutation,
   useUpdateRouteMutation,
   useGetRouteByIdQuery,
-  useGetRouteTimelineQuery,
 } from './api/routeApi'
 export { ROUTE_STATUS_OPTIONS, getRouteStatusOption } from './lib/statusOptions'
 
@@ -21,7 +19,6 @@ export { validateRouteFormStep } from './lib/validateRouteFormStep'
 export { ROUTE_FORM_STEPS } from './model/form'
 export { getRouteFormChanges } from './lib/getRouteFormChanges'
 
-export { getRouteTimelineProgress } from './lib/getRouteTimelineProgress'
 
 export { default as RouteTimeHelp } from './ui/RouteTimeHelp'
 
@@ -36,8 +33,6 @@ export type {
   RouteListParams,
   RouteListResponse,
   RouteResponse,
-  RouteStatusHistoryItem,
-  RouteStatusHistoryListResponse,
   RouteSummary,
   UpdateRouteRequest,
 } from './api/httpTypes'

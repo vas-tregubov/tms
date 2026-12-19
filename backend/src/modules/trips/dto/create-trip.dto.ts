@@ -11,11 +11,11 @@ import {
 
 export class CreateTripDto {
   @IsDateString({ strict: true })
-  @Matches(/T\d{2}:\d{2}:\d{2}(?:\.\d+)?(?:Z|[+-]\d{2}:\d{2})$/)
+  @Matches(/T\d{2}:\d{2}:\d{2}(?:\.\d+)?Z$/)
   startsAt!: string;
 
   @IsDateString({ strict: true })
-  @Matches(/T\d{2}:\d{2}:\d{2}(?:\.\d+)?(?:Z|[+-]\d{2}:\d{2})$/)
+  @Matches(/T\d{2}:\d{2}:\d{2}(?:\.\d+)?Z$/)
   endsAt!: string;
 
   @IsArray()

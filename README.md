@@ -4,14 +4,15 @@ Transport Management System for route planning and delivery operations.
 
 ## Current State
 
-Trips List, Details, Create and comment editing use the real Nest API and
-PostgreSQL, with real Driver, Vehicle and Route IDs. Multi-day Trips use Moscow
-time and preserve ordered Route assignment snapshots across reloads. Routes List
-and real UUID Details use HTTP; legacy Route Create/Edit demo writes remain mocked.
+Trips List, Details, Create and editing use the real Nest API and PostgreSQL,
+with real Driver, Vehicle and Route IDs. Before execution starts, dispatchers can
+edit Trip times, Driver, Vehicle, ordered Routes and comment; resource overlap
+and Route assignment conflicts are enforced. Multi-day Trip timestamps use UTC,
+and ordered Route relationships persist across reloads. Routes List and real UUID
+Details use HTTP; legacy Route Create/Edit demo writes remain mocked.
 
 The backend implements Routes and Trips persistence/APIs, read-only Trip directory
-prerequisites, and global HTTP validation/error handling. See
-[Trips integration and approved rules](docs/trips-integration.md).
+prerequisites, and global HTTP validation/error handling.
 
 ## Stack
 

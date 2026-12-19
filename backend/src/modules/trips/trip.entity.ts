@@ -10,7 +10,9 @@ import {
 
 import { DriverEntity } from '../drivers/driver.entity';
 import { VehicleEntity } from '../vehicles/vehicle.entity';
-import { TripRouteEntity, type TripStatus } from './trip-route.entity';
+import { TripRouteEntity } from './trip-route.entity';
+
+export type TripStatus = 'created' | 'assigned' | 'intransit' | 'completed';
 
 @Entity('trips')
 export class TripEntity {

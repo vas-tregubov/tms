@@ -2,11 +2,9 @@ import { HttpStatus, Injectable } from '@nestjs/common';
 import { QueryFailedError } from 'typeorm';
 
 import { ApiException } from '../../infrastructure/http/api.exception';
-import {
-  paginationOffset,
-  PaginationQueryDto,
-} from '../../infrastructure/http/list-query.dto';
+import { paginationOffset } from '../../infrastructure/http/list-query.dto';
 import { RequestValidationException } from '../../infrastructure/http/request-validation.pipe';
+import type { RouteEntity } from '../routes/route.entity';
 import { CreateTripDto } from './dto/create-trip.dto';
 import { ListTripsQueryDto } from './dto/list-trips-query.dto';
 import { UpdateTripDto } from './dto/update-trip.dto';
@@ -40,13 +38,30 @@ const summary = (trip: TripEntity) => ({
   routeCount: trip.routeCount ?? trip.memberships.length,
 });
 
+const pointSummary = (point: RouteEntity['startPoint']) => {
+  const specialization =
+    point.type === 'distribution-center'
+      ? point.distributionCenter
+      : point.logisticsPoint;
+  if (!specialization)
+    throw new Error('Route endpoint relation was not loaded');
+  return { type: point.type, id: point.id, name: specialization.name };
+};
+
 const details = (trip: TripEntity) => {
   const result = tripFields(trip);
   return {
     ...result,
-    routes: trip.memberships.map((membership) => ({
-      ...membership.routeSnapshot,
-      status: membership.route.status,
+    routes: trip.memberships.map(({ route }) => ({
+      id: route.id,
+      number: route.number,
+      date: route.date,
+      startPoint: pointSummary(route.startPoint),
+      endPoint: pointSummary(route.endPoint),
+      startTime: route.startTime.slice(0, 5),
+      endTime: route.endTime.slice(0, 5),
+      status: route.status,
+      comment: route.comment,
     })),
     driver: { ...result.driver, phone: trip.driver.phone },
     vehicle: {
@@ -119,23 +134,20 @@ export class TripsService {
         },
       ]);
     try {
-      const trip = await this.trips.updateComment(
-        id,
-        input.comment,
-        supplied.some((key) => key !== 'comment'),
-      );
+      if (
+        input.startsAt !== undefined &&
+        input.endsAt !== undefined &&
+        Date.parse(input.endsAt) <= Date.parse(input.startsAt)
+      )
+        throw new RequestValidationException([
+          { field: 'endsAt', code: 'INVALID_RANGE', message: 'endsAt must follow startsAt.' },
+        ]);
+      const trip = await this.trips.update(id, input);
       if (!trip) throw notFound();
       return details(trip);
     } catch (error) {
       this.rethrow(error);
     }
-  }
-
-  async history(id: string, query: PaginationQueryDto) {
-    paginationOffset(query);
-    const result = await this.trips.history(id, query);
-    if (!result) throw notFound();
-    return result;
   }
 
   private rethrow(error: unknown): never {
@@ -146,13 +158,17 @@ export class TripsService {
         message: 'A referenced Driver or Vehicle does not exist.',
       });
     }
+    if (error instanceof TripConflictError && error.code === 'INVALID_INTERVAL')
+      throw new RequestValidationException([
+        { field: 'endsAt', code: 'INVALID_RANGE', message: 'endsAt must follow startsAt.' },
+      ]);
     if (error instanceof TripConflictError)
       throw new ApiException(HttpStatus.CONFLICT, {
         code: error.code,
         message:
           error.code === 'ROUTE_ALREADY_ASSIGNED'
             ? 'A selected Route is already assigned.'
-            : 'This operation is not permitted for this Trip.',
+            : 'This Trip can no longer be edited because execution has started.',
       });
     if (error instanceof QueryFailedError) {
       const driver = error.driverError as {
@@ -170,7 +186,7 @@ export class TripsService {
       if (driver.code === '23505')
         throw new ApiException(HttpStatus.CONFLICT, {
           code:
-            driver.constraint === 'trip_routes_current_route'
+            driver.constraint === 'trip_routes_route'
               ? 'ROUTE_ALREADY_ASSIGNED'
               : 'BUSINESS_CONFLICT',
           message: 'The request conflicts with persisted data.',

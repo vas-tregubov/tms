@@ -2,7 +2,7 @@ import { ValidateIf } from 'class-validator';
 
 import { CreateTripDto } from './create-trip.dto';
 
-// Known, well-formed but unapproved changes receive 409; unknown properties receive 400.
+// Every field is optional for PATCH; unknown properties receive 400.
 export class UpdateTripDto extends CreateTripDto {
   @ValidateIf((_, value: unknown) => value !== undefined)
   declare startsAt: string;

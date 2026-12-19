@@ -1,6 +1,6 @@
 import {
-  Column,
   Entity,
+  Index,
   JoinColumn,
   ManyToOne,
   PrimaryGeneratedColumn,
@@ -10,27 +10,8 @@ import {
 import { RouteEntity } from '../routes/route.entity';
 import { TripEntity } from './trip.entity';
 
-export type RouteSnapshot = {
-  id: string;
-  number: string;
-  date: string;
-  startPoint: {
-    id: string;
-    type: 'distribution-center' | 'logistics-point';
-    name: string;
-  };
-  endPoint: {
-    id: string;
-    type: 'distribution-center' | 'logistics-point';
-    name: string;
-  };
-  startTime: string;
-  endTime: string;
-  comment: string | null;
-};
-
-export type TripStatus = 'created' | 'assigned' | 'intransit' | 'completed';
-
+@Index('trip_routes_route', ['routeId'], { unique: true })
+@Index('trip_routes_trip_position', ['tripId', 'position'], { unique: true })
 @Entity('trip_routes')
 export class TripRouteEntity {
   @PrimaryGeneratedColumn('increment', { type: 'bigint' })
@@ -54,25 +35,4 @@ export class TripRouteEntity {
 
   @Column('integer')
   position!: number;
-
-  @Column('jsonb', { name: 'route_snapshot' })
-  routeSnapshot!: RouteSnapshot;
-
-  @Column('timestamptz', {
-    name: 'assigned_at',
-    default: () => 'clock_timestamp()',
-  })
-  assignedAt!: Date;
-
-  @Column('text', { name: 'assigned_by' })
-  assignedBy!: string;
-
-  @Column('timestamptz', { name: 'released_at', nullable: true })
-  releasedAt!: Date | null;
-
-  @Column('text', { name: 'released_by', nullable: true })
-  releasedBy!: string | null;
-
-  @Column('text', { name: 'release_reason', nullable: true })
-  releaseReason!: string | null;
 }

@@ -28,8 +28,8 @@ export const tripRoutes: RouteResponse[] = [1, 2].map((number) => ({
 export const tripResponse: TripResponse = {
   id: '00000000-0000-4000-8000-000000000100',
   number: 'TR-900001',
-  startsAt: '2026-12-10T19:00:00Z',
-  endsAt: '2026-12-12T03:00:00Z',
+  startsAt: '2026-12-10T22:00:00Z',
+  endsAt: '2026-12-12T06:00:00Z',
   status: 'assigned',
   driver: {
     id: '00000000-0000-4000-8000-000000000200',
@@ -51,9 +51,6 @@ export const tripResponse: TripResponse = {
     .map((route) => ({ ...route, status: 'assigned' })),
   comment: 'Условия',
 }
-export const tripHistory = [
-  { status: 'assigned', occurredAt: '2026-12-01T10:00:00Z', author: 'System' },
-]
 export const httpPage = <T>(
   items: T[],
   total = items.length,
@@ -70,8 +67,6 @@ export const tripFixtureResponse = async (input: Request) => {
     return Response.json(httpPage([tripResponse.vehicle], 1, page, limit))
   if (pathname === '/api/routes')
     return Response.json(httpPage(tripRoutes, 2, page, limit))
-  if (pathname.endsWith('/status-history'))
-    return Response.json(httpPage(tripHistory, 1, page, limit))
   const route = tripRoutes.find(
     (route) => pathname === `/api/routes/${route.id}`,
   )

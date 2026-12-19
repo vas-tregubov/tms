@@ -2,7 +2,6 @@ import {
   httpPage,
   makeTripStore,
   tripFixtureResponse,
-  tripHistory,
   tripResponse,
 } from '@/test/tripFixtures'
 import { renderHook, waitFor } from '@testing-library/react'
@@ -16,7 +15,6 @@ import {
   useGetTripByIdQuery,
   useGetTripReferencesQuery,
   useGetTripsQuery,
-  useGetTripTimelineQuery,
 } from './tripApi'
 
 let store: ReturnType<typeof makeTripStore>
@@ -36,7 +34,7 @@ afterEach(() => {
   vi.unstubAllGlobals()
 })
 
-it('loads real details, converts multiday timestamps to Moscow and keeps unknown UUIDs not found', async () => {
+it('loads real details, displays UTC timestamps and keeps unknown UUIDs not found', async () => {
   const { result } = renderHook(
     () => ({
       details: useGetTripByIdQuery(tripResponse.id),
@@ -112,16 +110,4 @@ it('reads all reference pages so Drivers beyond the first hundred remain selecta
   await waitFor(() => expect(result.current.isSuccess).toBe(true))
   expect(result.current.data?.drivers).toHaveLength(101)
   expect(result.current.data?.drivers.at(-1)?.id).toBe('last-driver')
-})
-
-it('loads recorded status history from HTTP instead of fabricating mock events', async () => {
-  const { result } = renderHook(
-    () => useGetTripTimelineQuery(tripResponse.id),
-    { wrapper },
-  )
-  await waitFor(() => expect(result.current.isSuccess).toBe(true))
-  expect(result.current.data).toEqual(tripHistory)
-  expect(new URL((fetch.mock.calls[0][0] as Request).url).pathname).toBe(
-    `/api/trips/${tripResponse.id}/status-history`,
-  )
 })

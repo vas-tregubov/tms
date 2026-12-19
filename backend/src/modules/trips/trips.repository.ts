@@ -1,21 +1,21 @@
 import { Injectable } from '@nestjs/common';
 import { DataSource, IsNull, type Repository } from 'typeorm';
 
-import type { PaginationQueryDto } from '../../infrastructure/http/list-query.dto';
 import { DriverEntity } from '../drivers/driver.entity';
 import { RouteEntity } from '../routes/route.entity';
 import { VehicleEntity } from '../vehicles/vehicle.entity';
 import type { CreateTripDto } from './dto/create-trip.dto';
+import type { UpdateTripDto } from './dto/update-trip.dto';
 import type { ListTripsQueryDto } from './dto/list-trips-query.dto';
-import { type RouteSnapshot, TripRouteEntity } from './trip-route.entity';
+import { TripRouteEntity } from './trip-route.entity';
 import { TripEntity } from './trip.entity';
 
 export class TripConflictError extends Error {
   constructor(
     readonly code:
       | 'ROUTE_ALREADY_ASSIGNED'
-      | 'TRIP_COMPLETED'
-      | 'BUSINESS_RULE_NOT_APPROVED',
+      | 'TRIP_STARTED'
+      | 'INVALID_INTERVAL',
   ) {
     super(code);
   }
@@ -27,27 +27,6 @@ export class TripReferenceError extends Error {
   }
 }
 
-const snapshot = (route: RouteEntity): RouteSnapshot => {
-  const point = (value: RouteEntity['startPoint']) => {
-    const record =
-      value.type === 'distribution-center'
-        ? value.distributionCenter
-        : value.logisticsPoint;
-    if (!record) throw new Error('Route point relation was not loaded');
-    return { id: value.id, type: value.type, name: record.name };
-  };
-  return {
-    id: route.id,
-    number: route.number,
-    date: route.date,
-    startPoint: point(route.startPoint),
-    endPoint: point(route.endPoint),
-    startTime: route.startTime.slice(0, 5),
-    endTime: route.endTime.slice(0, 5),
-    comment: route.comment,
-  };
-};
-
 @Injectable()
 export class TripsRepository {
   constructor(private readonly source: DataSource) {}
@@ -56,12 +35,12 @@ export class TripsRepository {
     const query = this.query(this.source.getRepository(TripEntity));
     if (options.dateFrom)
       query.andWhere(
-        "trip.startsAt >= CAST(:dateFrom AS date)::timestamp AT TIME ZONE 'Europe/Moscow'",
+        "trip.startsAt >= CAST(:dateFrom AS date)::timestamp AT TIME ZONE 'UTC'",
         { dateFrom: options.dateFrom },
       );
     if (options.dateTo)
       query.andWhere(
-        "trip.startsAt < (CAST(:dateTo AS date) + 1)::timestamp AT TIME ZONE 'Europe/Moscow'",
+        "trip.startsAt < (CAST(:dateTo AS date) + 1)::timestamp AT TIME ZONE 'UTC'",
         { dateTo: options.dateTo },
       );
     if (options.status)
@@ -82,7 +61,7 @@ export class TripsRepository {
       const counts = await this.source.query<
         { tripId: string; total: number }[]
       >(
-        'SELECT trip_id AS "tripId", count(*)::int AS total FROM trip_routes WHERE trip_id = ANY($1::uuid[]) AND released_at IS NULL GROUP BY trip_id',
+        'SELECT trip_id AS "tripId", count(*)::int AS total FROM trip_routes WHERE trip_id = ANY($1::uuid[]) GROUP BY trip_id',
         [items.map((trip) => trip.id)],
       );
       const totals = new Map(
@@ -113,12 +92,6 @@ export class TripsRepository {
       const routes = await manager
         .getRepository(RouteEntity)
         .createQueryBuilder('route')
-        .leftJoinAndSelect('route.startPoint', 'startPoint')
-        .leftJoinAndSelect('startPoint.distributionCenter', 'startDc')
-        .leftJoinAndSelect('startPoint.logisticsPoint', 'startLp')
-        .leftJoinAndSelect('route.endPoint', 'endPoint')
-        .leftJoinAndSelect('endPoint.distributionCenter', 'endDc')
-        .leftJoinAndSelect('endPoint.logisticsPoint', 'endLp')
         .where('route.id IN (:...ids)', { ids: input.routeIds })
         .orderBy('route.id', 'ASC')
         .setLock('pessimistic_write', undefined, ['route'])
@@ -131,7 +104,6 @@ export class TripsRepository {
         .getRepository(TripRouteEntity)
         .createQueryBuilder('membership')
         .where('membership.routeId IN (:...ids)', { ids: input.routeIds })
-        .andWhere('membership.releasedAt IS NULL')
         .getExists();
       if (assigned) throw new TripConflictError('ROUTE_ALREADY_ASSIGNED');
       const repository = manager.getRepository(TripEntity);
@@ -144,37 +116,21 @@ export class TripsRepository {
           comment: input.comment ?? null,
         }),
       );
-      const byId = new Map(routes.map((route) => [route.id, route]));
       await manager.getRepository(TripRouteEntity).insert(
         input.routeIds.map((id, index) => ({
           tripId: trip.id,
           routeId: id,
           position: index + 1,
-          routeSnapshot: snapshot(byId.get(id)!),
-          // No authenticated dispatcher exists yet; this identifies the automatic API operation.
-          assignedBy: 'System',
         })),
       );
       await manager
         .getRepository(RouteEntity)
         .update(input.routeIds, { status: 'assigned' });
-      await manager.query(
-        "INSERT INTO trip_status_history (trip_id, from_status, to_status, author) VALUES ($1, NULL, 'assigned', 'System')",
-        [trip.id],
-      );
-      await manager.query(
-        "INSERT INTO route_status_history (route_id, from_status, to_status, author) SELECT id, 'created', 'assigned', 'System' FROM unnest($1::uuid[]) AS id",
-        [input.routeIds],
-      );
       return this.details(repository, trip.id).getOneOrFail();
     });
   }
 
-  updateComment(
-    id: string,
-    comment: string | null | undefined,
-    unapproved: boolean,
-  ) {
+  update(id: string, input: UpdateTripDto) {
     return this.source.transaction(async (manager) => {
       const repository = manager.getRepository(TripEntity);
       const trip = await repository.findOne({
@@ -182,43 +138,73 @@ export class TripsRepository {
         lock: { mode: 'pessimistic_write' },
       });
       if (!trip) return null;
-      if (trip.status === 'completed')
-        throw new TripConflictError('TRIP_COMPLETED');
-      if (unapproved) throw new TripConflictError('BUSINESS_RULE_NOT_APPROVED');
-      trip.comment = comment ?? null;
+      if (trip.status === 'intransit' || trip.status === 'completed')
+        throw new TripConflictError('TRIP_STARTED');
+      const startsAt = input.startsAt ? new Date(input.startsAt) : trip.startsAt;
+      const endsAt = input.endsAt ? new Date(input.endsAt) : trip.endsAt;
+      if (endsAt <= startsAt)
+        throw new TripConflictError('INVALID_INTERVAL');
+      const driverId = input.driverId ?? trip.driverId;
+      const vehicleId = input.vehicleId ?? trip.vehicleId;
+      if (input.driverId && input.driverId !== trip.driverId) {
+        const driver = await manager.getRepository(DriverEntity).findOne({
+          where: { id: driverId, archivedAt: IsNull() },
+          lock: { mode: 'pessimistic_write' },
+        });
+        if (!driver) throw new TripReferenceError('Driver');
+      }
+      if (input.vehicleId && input.vehicleId !== trip.vehicleId) {
+        const vehicle = await manager.getRepository(VehicleEntity).findOne({
+          where: { id: vehicleId, archivedAt: IsNull() },
+          lock: { mode: 'pessimistic_write' },
+        });
+        if (!vehicle) throw new TripReferenceError('Vehicle');
+      }
+      const oldRouteIds = (await manager.getRepository(TripRouteEntity).find({
+        where: { tripId: id },
+        order: { position: 'ASC' },
+      })).map(({ routeId }) => routeId);
+      const routeIds = input.routeIds ?? oldRouteIds;
+      if (input.routeIds) {
+        const routes = await manager
+          .getRepository(RouteEntity)
+          .createQueryBuilder('route')
+          .where('route.id IN (:...ids)', { ids: [...new Set([...oldRouteIds, ...routeIds])] })
+          .orderBy('route.id', 'ASC')
+          .setLock('pessimistic_write', undefined, ['route'])
+          .getMany();
+        if (routes.length !== new Set([...oldRouteIds, ...routeIds]).size)
+          throw new TripReferenceError('Route');
+        const old = new Set(oldRouteIds);
+        const routeById = new Map(routes.map((route) => [route.id, route]));
+        for (const routeId of routeIds) {
+          const route = routeById.get(routeId)!;
+          if (!old.has(routeId) && route.status !== 'created')
+            throw new TripConflictError('ROUTE_ALREADY_ASSIGNED');
+        }
+        const removed = oldRouteIds.filter((routeId) => !routeIds.includes(routeId));
+        if (removed.some((routeId) => routeById.get(routeId)!.status !== 'assigned'))
+          throw new TripConflictError('TRIP_STARTED');
+        await manager.getRepository(TripRouteEntity).delete({ tripId: id });
+        await manager.getRepository(TripRouteEntity).insert(
+          routeIds.map((routeId, position) => ({ tripId: id, routeId, position: position + 1 })),
+        );
+        if (removed.length) {
+          await manager.getRepository(RouteEntity).update(removed, { status: 'created' });
+        }
+        const added = routeIds.filter((routeId) => !old.has(routeId));
+        if (added.length) {
+          await manager.getRepository(RouteEntity).update(added, { status: 'assigned' });
+        }
+      }
+      trip.driverId = driverId;
+      trip.vehicleId = vehicleId;
+      trip.startsAt = startsAt;
+      trip.endsAt = endsAt;
+      if (input.comment !== undefined) trip.comment = input.comment;
       await repository.save(trip);
       return this.details(repository, id).getOne();
     });
-  }
-
-  async history(id: string, options: PaginationQueryDto) {
-    if (
-      !(await this.source
-        .getRepository(TripEntity)
-        .existsBy({ id, deletedAt: IsNull() }))
-    )
-      return null;
-    const items = await this.source.query<
-      {
-        status: string;
-        occurredAt: Date;
-        author: string;
-        comment: string | null;
-      }[]
-    >(
-      'SELECT to_status AS status, occurred_at AS "occurredAt", author, comment FROM trip_status_history WHERE trip_id = $1 ORDER BY occurred_at ASC, id ASC LIMIT $2 OFFSET $3',
-      [id, options.limit, (options.page - 1) * options.limit],
-    );
-    const [count] = await this.source.query<{ total: number }[]>(
-      'SELECT count(*)::int AS total FROM trip_status_history WHERE trip_id = $1',
-      [id],
-    );
-    return {
-      items,
-      total: count.total,
-      page: options.page,
-      limit: options.limit,
-    };
   }
 
   private query(repository: Repository<TripEntity>) {
@@ -231,12 +217,14 @@ export class TripsRepository {
 
   private details(repository: Repository<TripEntity>, id: string) {
     return this.query(repository)
-      .leftJoinAndSelect(
-        'trip.memberships',
-        'membership',
-        'membership.releasedAt IS NULL',
-      )
+      .leftJoinAndSelect('trip.memberships', 'membership')
       .leftJoinAndSelect('membership.route', 'route')
+      .leftJoinAndSelect('route.startPoint', 'startPoint')
+      .leftJoinAndSelect('startPoint.distributionCenter', 'startDc')
+      .leftJoinAndSelect('startPoint.logisticsPoint', 'startLp')
+      .leftJoinAndSelect('route.endPoint', 'endPoint')
+      .leftJoinAndSelect('endPoint.distributionCenter', 'endDc')
+      .leftJoinAndSelect('endPoint.logisticsPoint', 'endLp')
       .andWhere('trip.id = :id', { id })
       .orderBy('membership.position', 'ASC');
   }

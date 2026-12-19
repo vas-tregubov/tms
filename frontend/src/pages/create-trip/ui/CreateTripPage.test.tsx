@@ -94,8 +94,8 @@ it('creates a multiday Trip with real references in the selected order and opens
     .map(([request]) => request as Request)
     .find((request) => request.method === 'POST')!
   expect(await post.clone().json()).toMatchObject({
-    startsAt: '2026-12-10T19:00:00.000Z',
-    endsAt: '2026-12-12T03:00:00.000Z',
+    startsAt: '2026-12-10T22:00:00.000Z',
+    endsAt: '2026-12-12T06:00:00.000Z',
     routeIds: [tripRoutes[1].id, tripRoutes[0].id],
     driverId: tripResponse.driver.id,
     vehicleId: tripResponse.vehicle.id,

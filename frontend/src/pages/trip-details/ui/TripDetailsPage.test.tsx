@@ -43,11 +43,11 @@ const renderPage = (id = tripResponse.id) =>
     </Provider>,
   )
 
-it('shows persisted facts and Moscow dates, reads actual history and follows real Route UUIDs', async () => {
+it('shows persisted Trip facts and UTC dates and follows real Route UUIDs', async () => {
   renderPage()
   await screen.findByRole('heading', { name: `Рейс ${tripResponse.number}` })
   expect(screen.getByText('12.12.2026', { exact: true })).toBeTruthy()
-  expect(await screen.findAllByText('01.12.2026 13:00')).toHaveLength(2)
+  expect(await screen.findAllByText('01.12.2026 10:00')).toHaveLength(2)
   const table = screen.getByRole('table', { name: 'Маршруты в рейсе' })
   expect(
     within(table)
@@ -69,11 +69,11 @@ it('shows persisted facts and Moscow dates, reads actual history and follows rea
   ).toBe(true)
 })
 
-it('PATCHes only the comment and retains the edited value on network failure for retry', async () => {
+it('PATCHes editable Trip fields and retains the draft on network failure for retry', async () => {
   renderPage()
   fireEvent.click(await screen.findByRole('button', { name: 'Редактировать' }))
   const dialog = screen.getByRole('dialog', {
-    name: 'Редактирование комментария рейса',
+    name: 'Редактирование рейса',
   })
   fireEvent.change(
     within(dialog).getByLabelText('Комментарий / особые условия'),
@@ -98,7 +98,14 @@ it('PATCHes only the comment and retains the edited value on network failure for
   const patch = fetch.mock.calls
     .map(([request]) => request as Request)
     .find((request) => request.method === 'PATCH')!
-  expect(await patch.clone().json()).toEqual({ comment: 'New comment' })
+  expect(await patch.clone().json()).toMatchObject({
+    startsAt: '2026-12-10T22:00:00.000Z',
+    endsAt: '2026-12-12T06:00:00.000Z',
+    driverId: tripResponse.driver.id,
+    vehicleId: tripResponse.vehicle.id,
+    routeIds: tripResponse.routes.map(({ id }) => id),
+    comment: 'New comment',
+  })
 })
 
 it('shows not found for a missing server UUID', async () => {

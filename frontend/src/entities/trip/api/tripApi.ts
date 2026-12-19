@@ -10,8 +10,8 @@ import {
   type TripListResponse,
   tripSchedule,
   type TripSummaryResponse,
+  type UpdateTripRequest,
 } from './httpTypes'
-import type { TripStatusRecord } from './types'
 
 const tripApi = baseApi
   .enhanceEndpoints({ addTagTypes: ['Trip', 'Route'] })
@@ -42,24 +42,16 @@ const tripApi = baseApi
         }),
         providesTags: ['Trip'],
       }),
-      getTripTimeline: build.query<TripStatusRecord[], string>({
-        queryFn: (id, _api, _options, query) =>
-          readAllPages<TripStatusRecord>(
-            query,
-            `/trips/${encodeURIComponent(id)}/status-history`,
-          ),
-        providesTags: ['Trip'],
-      }),
       getTripById: build.query<Trip, string>({
         query: (id) => `/trips/${encodeURIComponent(id)}`,
         transformResponse: tripFromResponse,
         providesTags: (_result, _error, id) => [{ type: 'Trip', id }],
       }),
-      updateTrip: build.mutation<Trip, { id: string; comment: string | null }>({
-        query: ({ id, comment }) => ({
+      updateTrip: build.mutation<Trip, { id: string; changes: UpdateTripRequest }>({
+        query: ({ id, changes }) => ({
           url: `/trips/${encodeURIComponent(id)}`,
           method: 'PATCH',
-          body: { comment },
+          body: changes,
         }),
         transformResponse: tripFromResponse,
         invalidatesTags: (result) => (result ? ['Trip'] : []),
@@ -71,6 +63,5 @@ export const {
   useGetTripsQuery,
   useGetTripReferencesQuery,
   useGetTripByIdQuery,
-  useGetTripTimelineQuery,
   useUpdateTripMutation,
 } = tripApi

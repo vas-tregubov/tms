@@ -69,8 +69,8 @@ it('sends one atomic POST with instants and ordered real IDs, then refreshes ser
     .map(([request]) => request as Request)
     .find((request) => request.method === 'POST')!
   expect(await post.clone().json()).toEqual({
-    startsAt: '2026-12-10T19:00:00.000Z',
-    endsAt: '2026-12-12T03:00:00.000Z',
+    startsAt: '2026-12-10T22:00:00.000Z',
+    endsAt: '2026-12-12T06:00:00.000Z',
     routeIds: input.routeIds,
     driverId: input.driverId,
     vehicleId: input.vehicleId,

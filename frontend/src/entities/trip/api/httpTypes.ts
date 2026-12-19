@@ -34,6 +34,14 @@ export type TripResponse = Omit<
   routes: RouteResponse[]
   comment?: string | null
 }
+export type UpdateTripRequest = Partial<{
+  startsAt: string
+  endsAt: string
+  routeIds: string[]
+  driverId: string
+  vehicleId: string
+  comment: string | null
+}>
 export type TripSummary = Omit<TripSummaryResponse, 'startsAt' | 'endsAt'> & {
   date: string
   endDate: string

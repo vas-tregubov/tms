@@ -12,6 +12,7 @@ import { CreateRoutePersistence1795824000000 } from '../src/infrastructure/datab
 import { UnifyRoutePoints1796428800000 } from '../src/infrastructure/database/migrations/1796428800000-UnifyRoutePoints';
 import { CreateTripDirectories1796860800000 } from '../src/infrastructure/database/migrations/1796860800000-CreateTripDirectories';
 import { CreateTrips1796860801000 } from '../src/infrastructure/database/migrations/1796860801000-CreateTrips';
+import { SimplifyTripRouteAssignments1798761600000 } from '../src/infrastructure/database/migrations/1798761600000-SimplifyTripRouteAssignments';
 import { DistributionCentersRepository } from '../src/modules/distribution-centers/distribution-centers.repository';
 import { DriverEntity } from '../src/modules/drivers/driver.entity';
 import { RouteEntity } from '../src/modules/routes/route.entity';
@@ -45,6 +46,7 @@ describe('Trips HTTP API (PostgreSQL)', () => {
         UnifyRoutePoints1796428800000,
         CreateTripDirectories1796860800000,
         CreateTrips1796860801000,
+        SimplifyTripRouteAssignments1798761600000,
       ],
     });
     await source.initialize();
@@ -70,8 +72,8 @@ describe('Trips HTTP API (PostgreSQL)', () => {
   });
 
   beforeEach(async () => {
-    await source.query(`TRUNCATE "${schema}".trip_status_history, "${schema}".route_status_history,
-      "${schema}".trip_routes, "${schema}".trips, "${schema}".routes, "${schema}".drivers,
+    await source.query(`TRUNCATE "${schema}".trip_routes, "${schema}".trips,
+      "${schema}".routes, "${schema}".drivers,
       "${schema}".vehicles, "${schema}".distribution_centers, "${schema}".logistics_points, "${schema}".points`);
     [driver, otherDriver] = await source.getRepository(DriverEntity).save([
       { firstName: 'Иван', lastName: 'Петров', phone: '+70000000001' },
@@ -118,8 +120,8 @@ describe('Trips HTTP API (PostgreSQL)', () => {
   });
 
   const payload = (changes: Partial<CreateTripDto> = {}): CreateTripDto => ({
-    startsAt: '2026-12-10T22:00:00+03:00',
-    endsAt: '2026-12-12T06:00:00+03:00',
+    startsAt: '2026-12-10T22:00:00Z',
+    endsAt: '2026-12-12T06:00:00Z',
     driverId: driver.id,
     vehicleId: vehicle.id,
     routeIds: [ids[1], ids[0]],
@@ -134,7 +136,7 @@ describe('Trips HTTP API (PostgreSQL)', () => {
         .expect(201)
     ).body as TripResponse;
 
-  it('creates a multiday Trip with ordered snapshots, assigns Routes atomically and persists across reconnect', async () => {
+  it('creates a multiday Trip with ordered Route relationships and persists across reconnect', async () => {
     const response = await request(app.getHttpServer())
       .post('/api/trips')
       .send(payload())
@@ -145,8 +147,8 @@ describe('Trips HTTP API (PostgreSQL)', () => {
     expect(trip).toMatchObject({
       number: trip.number,
       status: 'assigned',
-      startsAt: '2026-12-10T19:00:00.000Z',
-      endsAt: '2026-12-12T03:00:00.000Z',
+      startsAt: '2026-12-10T22:00:00.000Z',
+      endsAt: '2026-12-12T06:00:00.000Z',
     });
     expect(trip.routes.map((route) => route.id)).toEqual([ids[1], ids[0]]);
     expect(trip.routes.every((route) => route.status === 'assigned')).toBe(
@@ -176,7 +178,7 @@ describe('Trips HTTP API (PostgreSQL)', () => {
       ids[1],
       ids[0],
     ]);
-    expect(memberships[0].routeSnapshot.comment).toBe('Route note');
+    expect(memberships.map(({ position }) => position)).toEqual([1, 2]);
   });
 
   it('reads real directories with pagination, search, deterministic ordering and no archived records', async () => {
@@ -206,9 +208,9 @@ describe('Trips HTTP API (PostgreSQL)', () => {
       .expect(400);
   });
 
-  it('filters by the Moscow start date, paginates on the server and searches Driver/Vehicle fields', async () => {
+  it('filters by the UTC start date, paginates on the server and searches Driver/Vehicle fields', async () => {
     const trip = await create({
-      startsAt: '2026-12-10T23:30:00Z',
+      startsAt: '2026-12-11T00:30:00Z',
       endsAt: '2026-12-12T03:00:00Z',
     });
     const included = await request(app.getHttpServer())
@@ -292,7 +294,7 @@ describe('Trips HTTP API (PostgreSQL)', () => {
       .expect(404);
   });
 
-  it('allows only one concurrent claim for a Route and rolls back the losing Trip and history', async () => {
+  it('allows only one concurrent Route claim and rolls back the losing Trip', async () => {
     const responses = await Promise.all([
       request(app.getHttpServer())
         .post('/api/trips')
@@ -319,13 +321,6 @@ describe('Trips HTTP API (PostgreSQL)', () => {
     ).toBe('ROUTE_ALREADY_ASSIGNED');
     expect(await source.getRepository(TripEntity).count()).toBe(1);
     expect(await source.getRepository(TripRouteEntity).count()).toBe(1);
-    expect(
-      (
-        await source.query<{ count: number }[]>(
-          'SELECT count(*)::int AS count FROM trip_status_history',
-        )
-      )[0].count,
-    ).toBe(1);
   });
 
   it.each(['driver', 'vehicle'] as const)(
@@ -376,7 +371,7 @@ describe('Trips HTTP API (PostgreSQL)', () => {
       .expect(409);
   });
 
-  it('preserves Route snapshots and assignment history when source facts and Trip comments change', async () => {
+  it('projects current Route facts when Route data and Trip comments change', async () => {
     const trip = await create();
     const before = await source
       .getRepository(TripRouteEntity)
@@ -395,76 +390,44 @@ describe('Trips HTTP API (PostgreSQL)', () => {
       .send({ comment: null })
       .expect(200);
     expect((changed.body as TripResponse).comment).toBeNull();
-    expect((changed.body as TripResponse).routes).toEqual(trip.routes);
+    expect(
+      (changed.body as TripResponse).routes.find((route) => route.id === ids[0]),
+    ).toMatchObject({
+      date: '2026-12-20',
+      startPoint: { name: 'Renamed depot' },
+      startTime: '12:00',
+      comment: 'Changed source',
+    });
     expect(
       await source
         .getRepository(TripRouteEntity)
         .find({ where: { tripId: trip.id }, order: { position: 'ASC' } }),
     ).toEqual(before);
-    await expect(
-      source.getRepository(TripRouteEntity).update(before[0].id, {
-        routeSnapshot: { ...before[0].routeSnapshot, number: 'forged' },
-      }),
-    ).rejects.toMatchObject({ driverError: { code: '23514' } });
   });
 
-  it('preserves already released assignment rows during an approved comment PATCH', async () => {
+  it('updates schedule, resources and ordered route composition before execution', async () => {
     const trip = await create();
-    const first = await source
-      .getRepository(TripRouteEntity)
-      .findOneByOrFail({ tripId: trip.id });
-    const oldRoute = await source
-      .getRepository(RouteEntity)
-      .findOneByOrFail({ id: ids[2] });
-    const historical = await source.getRepository(TripRouteEntity).save({
-      tripId: trip.id,
-      routeId: oldRoute.id,
-      position: 1,
-      routeSnapshot: {
-        ...first.routeSnapshot,
-        id: oldRoute.id,
-        number: oldRoute.number,
-      },
-      assignedAt: new Date('2020-01-01T00:00:00Z'),
-      assignedBy: 'System',
-      releasedAt: new Date('2020-01-01T01:00:00Z'),
-      releasedBy: 'System',
-      releaseReason: 'Historical test record',
-    });
-    const response = await request(app.getHttpServer())
+    const updated = await request(app.getHttpServer())
       .patch(`/api/trips/${trip.id}`)
-      .send({ comment: 'Updated' })
+      .send({
+        startsAt: '2026-12-11T00:00:00Z',
+        endsAt: '2026-12-12T08:00:00Z',
+        routeIds: [ids[3], ids[2]],
+        driverId: otherDriver.id,
+        vehicleId: otherVehicle.id,
+        comment: 'Updated before execution',
+      })
       .expect(200);
-    expect(
-      (response.body as TripResponse).routes.map((route) => route.id),
-    ).toEqual(trip.routes.map((route) => route.id));
-    expect(
-      await source
-        .getRepository(TripRouteEntity)
-        .findOneByOrFail({ id: historical.id }),
-    ).toEqual(historical);
-    expect(
-      await source.getRepository(TripRouteEntity).countBy({ tripId: trip.id }),
-    ).toBe(3);
-    await expect(
-      source
-        .getRepository(TripRouteEntity)
-        .update(historical.id, { releaseReason: 'Overwritten' }),
-    ).rejects.toMatchObject({ driverError: { code: '23514' } });
-  });
-
-  it('rejects unapproved PATCH fields without modifying comments or assignments', async () => {
-    const trip = await create();
-    for (const change of [
-      { startsAt: '2026-12-11T00:00:00Z' },
-      { routeIds: [ids[2]] },
-      { driverId: otherDriver.id },
-      { vehicleId: otherVehicle.id },
-    ])
-      await request(app.getHttpServer())
-        .patch(`/api/trips/${trip.id}`)
-        .send({ ...change, comment: 'Must not persist' })
-        .expect(409);
+    expect(updated.body).toMatchObject({
+      startsAt: '2026-12-11T00:00:00.000Z',
+      endsAt: '2026-12-12T08:00:00.000Z',
+      driver: { id: otherDriver.id },
+      vehicle: { id: otherVehicle.id },
+      comment: 'Updated before execution',
+    });
+    expect((updated.body as TripResponse).routes.map((route) => route.id)).toEqual([
+      ids[3], ids[2],
+    ]);
     await request(app.getHttpServer())
       .patch(`/api/trips/${trip.id}`)
       .send({})
@@ -473,50 +436,10 @@ describe('Trips HTTP API (PostgreSQL)', () => {
       .patch(`/api/trips/${trip.id}`)
       .send({ status: 'completed' })
       .expect(400);
-    expect(
-      (
-        await request(app.getHttpServer())
-          .get(`/api/trips/${trip.id}`)
-          .expect(200)
-      ).body,
-    ).toEqual(trip);
+    const unchanged = (await request(app.getHttpServer())
+      .get(`/api/trips/${trip.id}`)
+      .expect(200)).body as TripResponse;
+    expect(unchanged).toMatchObject(trip);
   });
 
-  it('reads only factual server history and makes it append-only', async () => {
-    const trip = await create({ routeIds: [ids[0]] });
-    const history = await request(app.getHttpServer())
-      .get(`/api/trips/${trip.id}/status-history`)
-      .expect(200);
-    expect(history.body).toMatchObject({
-      total: 1,
-      items: [{ status: 'assigned', author: 'System' }],
-    });
-    await request(app.getHttpServer())
-      .get(`/api/trips/${trip.id}/status-history?search=unexpected`)
-      .expect(400);
-    expect(
-      Number.isFinite(
-        Date.parse(
-          (history.body as { items: { occurredAt: string }[] }).items[0]
-            .occurredAt,
-        ),
-      ),
-    ).toBe(true);
-    const assignedHistory = await request(app.getHttpServer())
-      .get(`/api/routes/${ids[0]}/status-history`)
-      .expect(200);
-    expect((assignedHistory.body as { total: number }).total).toBe(1);
-    const emptyHistory = await request(app.getHttpServer())
-      .get(`/api/routes/${ids[2]}/status-history`)
-      .expect(200);
-    expect((emptyHistory.body as { items: unknown[] }).items).toEqual([]);
-    await expect(
-      source.query('DELETE FROM trip_status_history WHERE trip_id = $1', [
-        trip.id,
-      ]),
-    ).rejects.toMatchObject({ driverError: { code: '23514' } });
-    await request(app.getHttpServer())
-      .get(`/api/trips/${randomUUID()}/status-history`)
-      .expect(404);
-  });
 });

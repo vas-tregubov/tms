@@ -54,17 +54,3 @@ export type RouteListResponse = {
   page: number
   limit: number
 }
-
-export type RouteStatusHistoryItem = {
-  status: RouteStatus
-  occurredAt: string
-  author: string
-  comment?: string | null
-}
-
-export type RouteStatusHistoryListResponse = Omit<
-  RouteListResponse,
-  'items'
-> & {
-  items: RouteStatusHistoryItem[]
-}

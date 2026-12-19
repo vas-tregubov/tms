@@ -9,7 +9,7 @@ type Query = (
   | { data?: unknown; error?: ApiError }
   | PromiseLike<{ data?: unknown; error?: ApiError }>
 
-// Used by existing unpaginated selects/history; list screens request one page.
+// Used by unpaginated reference selects; list screens request one page.
 export const readAllPages = async <T>(query: Query, url: string) => {
   const items: T[] = []
   for (let page = 1; ; page += 1) {

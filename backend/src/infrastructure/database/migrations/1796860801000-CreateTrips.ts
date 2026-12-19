@@ -74,37 +74,11 @@ export class CreateTrips1796860801000 implements MigrationInterface {
         RETURN NEW;
       END $$;
       CREATE TRIGGER trip_routes_retain BEFORE UPDATE OR DELETE ON trip_routes FOR EACH ROW EXECUTE FUNCTION retain_trip_assignment();
-      CREATE TABLE trip_status_history (
-        id bigint GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
-        trip_id uuid NOT NULL REFERENCES trips(id) ON DELETE RESTRICT,
-        from_status text CHECK (from_status IN ('created', 'assigned', 'intransit', 'completed')),
-        to_status text NOT NULL CHECK (to_status IN ('created', 'assigned', 'intransit', 'completed')),
-        occurred_at timestamptz NOT NULL DEFAULT clock_timestamp(),
-        author text NOT NULL,
-        comment text
-      );
-      CREATE INDEX trip_history_order ON trip_status_history(trip_id, occurred_at, id);
-      CREATE TABLE route_status_history (
-        id bigint GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
-        route_id uuid NOT NULL REFERENCES routes(id) ON DELETE RESTRICT,
-        from_status text CHECK (from_status IN ('created', 'assigned', 'intransit', 'completed')),
-        to_status text NOT NULL CHECK (to_status IN ('created', 'assigned', 'intransit', 'completed')),
-        occurred_at timestamptz NOT NULL DEFAULT clock_timestamp(),
-        author text NOT NULL,
-        comment text
-      );
-      CREATE INDEX route_history_order ON route_status_history(route_id, occurred_at, id);
-      CREATE FUNCTION retain_status_history() RETURNS trigger LANGUAGE plpgsql AS $$
-      BEGIN RAISE EXCEPTION 'Status history is append-only' USING ERRCODE = '23514'; END $$;
-      CREATE TRIGGER trip_history_retain BEFORE UPDATE OR DELETE ON trip_status_history FOR EACH ROW EXECUTE FUNCTION retain_status_history();
-      CREATE TRIGGER route_history_retain BEFORE UPDATE OR DELETE ON route_status_history FOR EACH ROW EXECUTE FUNCTION retain_status_history();
     `);
   }
 
   async down(runner: QueryRunner): Promise<void> {
     await runner.query(`
-      DROP TABLE route_status_history; DROP TABLE trip_status_history;
-      DROP FUNCTION retain_status_history();
       DROP TABLE trip_routes; DROP TABLE trips;
       DROP FUNCTION retain_trip_assignment(); DROP FUNCTION check_trip_composition();
       DROP FUNCTION next_trip_number(); DROP SEQUENCE trip_number_seq;

@@ -28,9 +28,9 @@ open; no geocoding or real-address validation is implied.
 
 - `id`: string
 - `number`: string
-- `startsAt`: RFC 3339 timestamp with offset
-- `endsAt`: RFC 3339 timestamp with offset, strictly after startsAt
-- `routes`: ordered assignment projections of Route snapshots and current statuses
+- `startsAt`: RFC 3339 UTC timestamp (`Z`)
+- `endsAt`: RFC 3339 UTC timestamp (`Z`), strictly after startsAt
+- `routes`: ordered projections of the current Route records
 - `driver`: Driver
 - `vehicle`: Vehicle
 - `status`: TripStatus
@@ -104,12 +104,11 @@ HTTP DTOs; preserve this boundary until transport integration.
 
 ## Trip Intervals
 
-Trips support overnight and multi-day intervals. HTTP uses offset-bearing
-`startsAt` and `endsAt`; PostgreSQL stores `starts_at` and `ends_at` as finite
-`timestamptz`, with `ends_at > starts_at`. Input, display and date filtering use
-`Europe/Moscow`. The existing form has start/end calendar dates and minute times;
-its adapter resolves them in this zone independently of the browser's zone.
-Date filters select the Trip's local start date, not every date it intersects.
+Trips support overnight and multi-day intervals. HTTP exchanges `startsAt` and
+`endsAt` in UTC (`Z`); PostgreSQL stores `starts_at` and `ends_at` as finite
+`timestamptz`, with `ends_at > starts_at`. The form interprets its calendar
+dates and minute times in UTC, independently of the browser's zone. Date filters
+select the UTC start date, not every date the Trip interval intersects.
 
 Every non-deleted Trip reserves its Driver and Vehicle on `[startsAt, endsAt)`.
 Adjacent intervals are allowed; overlapping intervals conflict, including when
@@ -118,45 +117,19 @@ with Route dates/windows remain unapproved.
 
 ## Trip Route Composition
 
-A Route has at most one current Trip assignment; a non-deleted Trip has one or
-more Routes in execution order. The ordered `routeIds` create input uses technical
-IDs. Assignment and status changes occur only after successful Trip persistence,
-not while selecting Routes in a local draft.
+A Route can belong to at most one Trip. A Trip has one or more Routes in execution
+order, represented by the `position` on each Trip–Route relationship. Trip
+details project current Route data; editing a Route can therefore change what is
+shown on its related Trip. The relationship stores no prior assignments or Route
+snapshots.
 
-Route data used at assignment must remain historically fixed for that Trip;
-later source Route edits must not rewrite that information. The exact retained
-field set is fixed in each `trip_routes.route_snapshot`: Route ID, number, date,
-typed point IDs and names, acceptance window and comment. Capture occurs in the
-Trip creation transaction under Route locks. The response combines these fixed
-facts with the current Route status. Assignment identity, capture metadata and
-snapshot cannot be overwritten; closed assignments are retained.
-
-Only comment PATCH on non-completed Trips is approved. Scheduling, resource,
-composition, reorder, release and reassignment edits return 409 without writes.
+Before execution starts, Trip PATCH may update its UTC interval, Driver, Vehicle,
+ordered Route composition, and comment. Resource overlap and single-Trip Route
+assignment constraints apply to edits as well as creation. Removed Routes return
+to `created`; newly selected Routes become `assigned` atomically. Once the Trip
+is `intransit` or `completed`, ordinary edits return
+409 without writes. Exceptional changes after execution begins are out of scope.
 There is no DELETE or manual status-transition endpoint in this slice.
-
-## Status History
-
-Route and Trip history responses contain recorded server facts:
-
-- `status`: the corresponding Route or Trip status;
-- `occurredAt`: RFC 3339 timestamp with UTC `Z` or explicit offset;
-- `author`: server-resolved display label, not a Driver identity;
-- `comment`: optional string, nullable at the API boundary.
-
-Visual timeline states and date formatting are computed in presentation code.
-Fixed mock event offsets preserve fictional recorded wall times; they do not
-establish the Trip scheduling timezone. Legacy Route presentation preserves
-recorded wall time; real Trip presentation uses the approved Moscow zone.
-
-Trip creation records its initial assigned event and selected Routes' assignment
-events atomically. Until authentication exists, the server records the automatic
-actor as `System`, never a client-supplied dispatcher. Comment PATCH does not
-invent a status transition. History reads are paginated and contain only facts;
-unknown IDs return 404. Existing Route creation currently does not record initial
-history, so Routes without recorded assignment events have empty history. No
-backfill fabricates past authors or timestamps. Trip history displays in Moscow;
-Route timeline formatting retains its independent existing presentation policy.
 
 ## Optional Comments and PATCH
 

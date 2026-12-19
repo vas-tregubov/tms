@@ -93,8 +93,8 @@ test('persists multiday Trips, ordered Routes and comments through the real API 
   const trip = (await (
     await request.get(`${api}/trips/${id}`)
   ).json()) as TripResponse
-  expect(trip.startsAt).toBe('2026-12-10T19:00:00.000Z')
-  expect(trip.endsAt).toBe('2026-12-12T03:00:00.000Z')
+  expect(trip.startsAt).toBe('2026-12-10T22:00:00.000Z')
+  expect(trip.endsAt).toBe('2026-12-12T06:00:00.000Z')
   expect(trip.routes.map((route) => route.id)).toEqual(
     selected.map((route) => route.id),
   )

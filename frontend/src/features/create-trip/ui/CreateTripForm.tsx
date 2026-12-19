@@ -145,7 +145,7 @@ const CreateTripForm = ({
             Основные данные
           </h2>
           <p className="mb-4 text-sm text-muted">
-            Время указано по Москве (UTC+03:00).
+            Время указано по UTC.
           </p>
           <div className="grid grid-cols-5 items-start gap-4">
             <DateInput

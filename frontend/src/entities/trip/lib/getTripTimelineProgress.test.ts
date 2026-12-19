@@ -30,7 +30,7 @@ it('preserves real event metadata and safely handles unknown status', () => {
     },
   ]
   expect(getTripTimelineProgress('assigned', records)[0]).toMatchObject({
-    dateTime: '01.11.2026 10:24',
+    dateTime: '01.11.2026 07:24',
     author: records[0].author,
   })
   expect(

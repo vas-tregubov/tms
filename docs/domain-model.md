@@ -28,12 +28,11 @@ open; no geocoding or real-address validation is implied.
 
 - `id`: string
 - `number`: string
-- `date`: string
-- `routes`: Route[]
+- `startsAt`: RFC 3339 UTC timestamp (`Z`)
+- `endsAt`: RFC 3339 UTC timestamp (`Z`), strictly after startsAt
+- `routes`: ordered projections of the current Route records
 - `driver`: Driver
 - `vehicle`: Vehicle
-- `startTime`: string
-- `endTime`: string
 - `status`: TripStatus
 - `comment`: string (optional, nullable at API boundary)
 
@@ -69,7 +68,7 @@ Names are not unique. Do not store a duplicate `fullName`; format the name for t
 UI from its parts. API responses include `middleName: null` when absent; PATCH
 omission retains it and explicit `null` clears it. Search uses all name parts;
 the directory sorts by last name, first name, middle name (missing first), then ID.
-Phone canonicalization and directory uniqueness input policy remain open.
+Phone numbers may be shared by multiple Drivers; phone canonicalization remains open.
 
 ## Vehicle
 
@@ -103,49 +102,43 @@ Route point IDs are globally unique UUIDs from the shared `points` registry. HTT
 or `logistics-point`. Current mock commands use internal directory objects, not
 HTTP DTOs; preserve this boundary until transport integration.
 
-## Trip Interval Migration
+## Trip Intervals
 
-The persistence target uses offset-bearing `startsAt` and `endsAt`, with
-`endsAt > startsAt`, for overnight and multi-day Trips. This migration is blocked
-on the business/display timezone and date-filter semantics. Until approved, keep
-the existing `date`, `startTime`, `endTime` fields together across forms, mocks and
-API. Do not infer a scheduling timezone from the dispatcher's computer or a mock
-status event's offset. Current Trip date filters retain their calendar-date behavior.
+Trips support overnight and multi-day intervals. HTTP exchanges `startsAt` and
+`endsAt` in UTC (`Z`); PostgreSQL stores `starts_at` and `ends_at` as finite
+`timestamptz`, with `ends_at > starts_at`. The form interprets its calendar
+dates and minute times in UTC, independently of the browser's zone. Date filters
+select the UTC start date, not every date the Trip interval intersects.
+
+Every non-deleted Trip reserves its Driver and Vehicle on `[startsAt, endsAt)`.
+Adjacent intervals are allowed; overlapping intervals conflict, including when
+the existing Trip is completed. Directory-status eligibility and compatibility
+with Route dates/windows remain unapproved.
 
 ## Trip Route Composition
 
-A Route has at most one current Trip assignment; a non-deleted Trip has one or
-more Routes in execution order. The ordered `routeIds` create input uses technical
-IDs. Assignment and status changes occur only after successful Trip persistence,
-not while selecting Routes in a local draft.
+A Route can belong to at most one Trip. A Trip has one or more Routes in execution
+order, represented by the `position` on each Trip–Route relationship. Trip
+details project current Route data; editing a Route can therefore change what is
+shown on its related Trip. The relationship stores no prior assignments or Route
+snapshots.
 
-Route data used at assignment must remain historically fixed for that Trip;
-later source Route edits must not rewrite that information. The exact retained
-field set and capture/storage schema remain unresolved: the ERD's minimal
-snapshot columns are proposals and do not yet define an assignment snapshot.
-Current nested Route copies are temporary mock projections, not another
-independent authoritative Route store or a complete historical contract. No
-transfer/release workflow or new editing prohibition is introduced here.
+Before execution starts, Trip PATCH may update its UTC interval, Driver, Vehicle,
+ordered Route composition, and comment. Resource overlap and single-Trip Route
+assignment constraints apply to edits as well as creation. Removed Routes return
+to `created`; newly selected Routes become `assigned` atomically. Once the Trip
+is `intransit` or `completed`, ordinary edits return
+409 without writes. Exceptional changes after execution begins are out of scope.
+There is no DELETE or manual status-transition endpoint in this slice.
 
 ## Status History
 
-Route and Trip history responses contain recorded server facts:
-
-- `status`: the corresponding Route or Trip status;
-- `occurredAt`: RFC 3339 timestamp with UTC `Z` or explicit offset;
-- `author`: server-resolved display label, not a Driver identity;
-- `comment`: optional string, nullable at the API boundary.
-
-Visual timeline states and date formatting are computed in presentation code.
-Fixed mock event offsets preserve fictional recorded wall times; they do not
-establish the Trip scheduling timezone. Presentation displays each event's
-recorded wall time without implicit browser-timezone conversion.
-
-Mock histories remain intentionally sparse: mutations do not automatically build
-an audit log, and existing records without a mock entry return an empty history.
-Unknown resource IDs still return 404. This fallback does not change the future
-server requirement to record initial events. PostgreSQL `from_status`/`to_status`
-and history IDs need not be copied literally into the HTTP projection.
+Trip and Route status histories record persisted status changes, with UTC event
+timestamps and the server-resolved actor. Creating a Trip records its initial
+`assigned` status and the assignment of its Routes atomically. Before execution,
+editing the Route composition records Routes that become `assigned` or return to
+`created`. History is append-only and does not record edits, snapshots or prior
+assignment relationships.
 
 ## Optional Comments and PATCH
 

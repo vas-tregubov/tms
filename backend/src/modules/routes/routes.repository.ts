@@ -1,6 +1,7 @@
 import { Injectable } from '@nestjs/common';
 import { DataSource, type EntityManager, type Repository } from 'typeorm';
 
+import type { PaginationQueryDto } from '../../infrastructure/http/list-query.dto';
 import { PointEntity, type PointType } from '../points/point.entity';
 import { RouteEntity, type RouteStatus } from './route.entity';
 
@@ -71,6 +72,32 @@ export class RoutesRepository {
     return this.query(this.dataSource.getRepository(RouteEntity))
       .where('route.id = :id', { id })
       .getOne();
+  }
+
+  async history(id: string, options: PaginationQueryDto) {
+    if (!(await this.dataSource.getRepository(RouteEntity).existsBy({ id })))
+      return null;
+    const items = await this.dataSource.query<
+      {
+        status: RouteStatus;
+        occurredAt: Date;
+        author: string;
+        comment: string | null;
+      }[]
+    >(
+      'SELECT to_status AS status, occurred_at AS "occurredAt", author, comment FROM route_status_history WHERE route_id = $1 ORDER BY occurred_at ASC, id ASC LIMIT $2 OFFSET $3',
+      [id, options.limit, (options.page - 1) * options.limit],
+    );
+    const [count] = await this.dataSource.query<{ total: number }[]>(
+      'SELECT count(*)::int AS total FROM route_status_history WHERE route_id = $1',
+      [id],
+    );
+    return {
+      items,
+      total: count.total,
+      page: options.page,
+      limit: options.limit,
+    };
   }
 
   async findAll(options: RouteListOptions = {}) {

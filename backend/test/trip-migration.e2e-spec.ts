@@ -1,0 +1,153 @@
+import { randomUUID } from 'node:crypto';
+
+import { DataSource } from 'typeorm';
+
+import { createDatabaseOptions } from '../src/infrastructure/database/database.config';
+import { CreateRoutePersistence1795824000000 } from '../src/infrastructure/database/migrations/1795824000000-CreateRoutePersistence';
+import { UnifyRoutePoints1796428800000 } from '../src/infrastructure/database/migrations/1796428800000-UnifyRoutePoints';
+import { CreateTripDirectories1796860800000 } from '../src/infrastructure/database/migrations/1796860800000-CreateTripDirectories';
+import { CreateTrips1796860801000 } from '../src/infrastructure/database/migrations/1796860801000-CreateTrips';
+import { SimplifyTripRouteAssignments1798761600000 } from '../src/infrastructure/database/migrations/1798761600000-SimplifyTripRouteAssignments';
+import { RemoveDriverPhoneUniqueness1798848000000 } from '../src/infrastructure/database/migrations/1798848000000-RemoveDriverPhoneUniqueness';
+import { CreateStatusHistory1798934400000 } from '../src/infrastructure/database/migrations/1798934400000-CreateStatusHistory';
+import { EnsureStatusHistoryChecks1799020800000 } from '../src/infrastructure/database/migrations/1799020800000-EnsureStatusHistoryChecks';
+import { DistributionCentersRepository } from '../src/modules/distribution-centers/distribution-centers.repository';
+import { RouteEntity } from '../src/modules/routes/route.entity';
+import { RoutesRepository } from '../src/modules/routes/routes.repository';
+
+describe('Trip migrations (isolated PostgreSQL schema)', () => {
+  const schema = `trip_migration_${randomUUID().replaceAll('-', '')}`;
+  let source: DataSource;
+
+  afterAll(async () => {
+    if (source?.isInitialized) {
+      try {
+        await source.query(`DROP SCHEMA "${schema}" CASCADE`);
+      } finally {
+        await source.destroy();
+      }
+    }
+  });
+
+  it('applies, reverts and reapplies the Trip migrations while preserving existing Route data', async () => {
+    const options = createDatabaseOptions();
+    if (options.type !== 'postgres' || options.database !== 'tms_test')
+      throw new Error('Trip migration checks require tms_test');
+    const existing = [
+      CreateRoutePersistence1795824000000,
+      UnifyRoutePoints1796428800000,
+    ];
+    const tripMigrations = [
+      CreateTripDirectories1796860800000,
+      CreateTrips1796860801000,
+      SimplifyTripRouteAssignments1798761600000,
+      RemoveDriverPhoneUniqueness1798848000000,
+      CreateStatusHistory1798934400000,
+      EnsureStatusHistoryChecks1799020800000,
+    ];
+    source = new DataSource({
+      ...options,
+      schema,
+      extra: { options: `-c search_path=${schema},public` },
+      migrations: existing,
+    });
+    await source.initialize();
+    await source.query(`CREATE SCHEMA "${schema}"`);
+    await source.runMigrations();
+    const point = await new DistributionCentersRepository(source).create({
+      name: 'Existing Depot',
+      address: 'Existing address',
+    });
+    const route = await new RoutesRepository(source).create({
+      date: '2026-12-10',
+      startPoint: { type: 'distribution-center', id: point.id },
+      endPoint: { type: 'distribution-center', id: point.id },
+      startTime: '09:00',
+      endTime: '10:00',
+    });
+    await source.destroy();
+    source.setOptions({
+      migrations: [...existing, ...tripMigrations.slice(0, -1)],
+    });
+    await source.initialize();
+    await source.runMigrations();
+    expect(await source.showMigrations()).toBe(false);
+    await source.query(`
+      ALTER TABLE trip_status_history
+        DROP CONSTRAINT trip_status_history_from_status_check,
+        DROP CONSTRAINT trip_status_history_to_status_check,
+        DROP CONSTRAINT trip_status_history_author_check;
+      ALTER TABLE route_status_history
+        DROP CONSTRAINT route_status_history_from_status_check,
+        DROP CONSTRAINT route_status_history_to_status_check,
+        DROP CONSTRAINT route_status_history_author_check;
+    `);
+    await source.destroy();
+    source.setOptions({ migrations: [...existing, ...tripMigrations] });
+    await source.initialize();
+    await source.runMigrations();
+    const historyChecks = await source.query<{ conname: string }[]>(
+      "SELECT conname FROM pg_constraint WHERE conrelid IN ('trip_status_history'::regclass, 'route_status_history'::regclass) AND contype = 'c' ORDER BY conname",
+    );
+    expect(historyChecks.map(({ conname }) => conname)).toEqual([
+      'route_status_history_author_check',
+      'route_status_history_from_status_check',
+      'route_status_history_to_status_check',
+      'trip_status_history_author_check',
+      'trip_status_history_from_status_check',
+      'trip_status_history_to_status_check',
+    ]);
+    for (let index = 0; index < tripMigrations.length; index += 1)
+      await source.undoLastMigration();
+    expect(
+      await source.getRepository(RouteEntity).findOneByOrFail({ id: route.id }),
+    ).toMatchObject({
+      number: route.number,
+      status: 'created',
+      date: route.date,
+    });
+    const runner = source.createQueryRunner();
+    try {
+      expect(await runner.hasTable(`${schema}.trips`)).toBe(false);
+      expect(await runner.hasTable(`${schema}.drivers`)).toBe(false);
+      expect(await runner.hasTable(`${schema}.trip_status_history`)).toBe(
+        false,
+      );
+      expect(await runner.hasTable(`${schema}.route_status_history`)).toBe(
+        false,
+      );
+    } finally {
+      await runner.release();
+    }
+    await source.runMigrations();
+    expect(await source.showMigrations()).toBe(false);
+    const schemaTables = await source.query<{ table_name: string }[]>(
+      "SELECT table_name FROM information_schema.tables WHERE table_schema = $1 AND table_name IN ('trip_routes', 'trip_status_history', 'route_status_history') ORDER BY table_name",
+      [schema],
+    );
+    expect(schemaTables.map(({ table_name }) => table_name)).toEqual([
+      'route_status_history',
+      'trip_routes',
+      'trip_status_history',
+    ]);
+    const membershipColumns = await source.query<{ column_name: string }[]>(
+      "SELECT column_name FROM information_schema.columns WHERE table_schema = $1 AND table_name = 'trip_routes' ORDER BY ordinal_position",
+      [schema],
+    );
+    expect(membershipColumns.map(({ column_name }) => column_name)).toEqual([
+      'id',
+      'trip_id',
+      'route_id',
+      'position',
+    ]);
+    const phoneIndex = await source.query<{ indexname: string }[]>(
+      'SELECT indexname FROM pg_indexes WHERE schemaname = $1 AND tablename = $2 AND indexname = $3',
+      [schema, 'drivers', 'drivers_current_phone'],
+    );
+    expect(phoneIndex).toHaveLength(0);
+    const extension = await source.query<{ schema: string }[]>(
+      "SELECT n.nspname AS schema FROM pg_extension e JOIN pg_namespace n ON n.oid = e.extnamespace WHERE e.extname = 'btree_gist'",
+    );
+    expect(extension).toEqual([{ schema: 'public' }]);
+  }, 30_000);
+});

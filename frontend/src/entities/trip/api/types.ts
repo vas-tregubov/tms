@@ -1,6 +1,5 @@
 import type { TripStatus } from '../model/types'
 
-// Read-only status history DTO, independent of timeline presentation.
 export type TripStatusRecord = {
   status: TripStatus
   occurredAt: string
@@ -10,6 +9,7 @@ export type TripStatusRecord = {
 
 export type CreateTripInput = {
   date: string
+  endDate: string
   startTime: string
   endTime: string
   routeIds: string[]

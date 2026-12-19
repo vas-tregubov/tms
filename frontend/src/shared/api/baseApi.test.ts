@@ -54,7 +54,11 @@ it('maps an API error to the existing status/message contract', async () => {
   try {
     await expect(
       store.dispatch(api.endpoints.transportProbe.initiate()).unwrap(),
-    ).rejects.toEqual({ status: 400, message: 'Invalid fields.' })
+    ).rejects.toEqual({
+      status: 400,
+      code: 'VALIDATION_ERROR',
+      message: 'Invalid fields.',
+    })
   } finally {
     store.dispatch(api.util.resetApiState())
   }

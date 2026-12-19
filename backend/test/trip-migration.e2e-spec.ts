@@ -82,7 +82,9 @@ describe('Trip migrations (isolated PostgreSQL schema)', () => {
         DROP CONSTRAINT route_status_history_to_status_check,
         DROP CONSTRAINT route_status_history_author_check;
     `);
+    await source.destroy();
     source.setOptions({ migrations: [...existing, ...tripMigrations] });
+    await source.initialize();
     await source.runMigrations();
     const historyChecks = await source.query<{ conname: string }[]>(
       "SELECT conname FROM pg_constraint WHERE conrelid IN ('trip_status_history'::regclass, 'route_status_history'::regclass) AND contype = 'c' ORDER BY conname",

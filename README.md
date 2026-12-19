@@ -28,6 +28,7 @@ From the repository root:
 ```bash
 npm run setup
 cp -n backend/.env.example backend/.env
+cp -n frontend/.env.example frontend/.env.local
 ```
 
 Local development requires PostgreSQL 17 with a `tms_dev` database. Update
@@ -35,7 +36,13 @@ Local development requires PostgreSQL 17 with a `tms_dev` database. Update
 used for backend E2E and configured when preparing the test environment. Keep
 credentials out of Git.
 
-Build the backend and apply reviewed migrations first:
+Frontend API requests default to `/api`, which the Vite development server
+proxies to the backend at `http://localhost:3000`. Set `VITE_API_BASE_URL` in
+`frontend/.env.local` when using a different API origin. Frontend environment
+variables are public and must not contain secrets.
+
+With PostgreSQL running and `DB_NAME=tms_dev` configured, build the backend and
+apply reviewed migrations first. Migrations do not run automatically:
 
 ```bash
 npm --prefix backend run build

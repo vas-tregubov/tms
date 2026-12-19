@@ -15,6 +15,7 @@ import { CreateTrips1796860801000 } from '../src/infrastructure/database/migrati
 import { SimplifyTripRouteAssignments1798761600000 } from '../src/infrastructure/database/migrations/1798761600000-SimplifyTripRouteAssignments';
 import { RemoveDriverPhoneUniqueness1798848000000 } from '../src/infrastructure/database/migrations/1798848000000-RemoveDriverPhoneUniqueness';
 import { CreateStatusHistory1798934400000 } from '../src/infrastructure/database/migrations/1798934400000-CreateStatusHistory';
+import { EnsureStatusHistoryChecks1799020800000 } from '../src/infrastructure/database/migrations/1799020800000-EnsureStatusHistoryChecks';
 import { DistributionCentersRepository } from '../src/modules/distribution-centers/distribution-centers.repository';
 import { DriverEntity } from '../src/modules/drivers/driver.entity';
 import { RouteEntity } from '../src/modules/routes/route.entity';
@@ -51,6 +52,7 @@ describe('Trips HTTP API (PostgreSQL)', () => {
         SimplifyTripRouteAssignments1798761600000,
         RemoveDriverPhoneUniqueness1798848000000,
         CreateStatusHistory1798934400000,
+        EnsureStatusHistoryChecks1799020800000,
       ],
     });
     await source.initialize();

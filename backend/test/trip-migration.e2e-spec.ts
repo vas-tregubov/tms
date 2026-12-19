@@ -10,6 +10,7 @@ import { CreateTrips1796860801000 } from '../src/infrastructure/database/migrati
 import { SimplifyTripRouteAssignments1798761600000 } from '../src/infrastructure/database/migrations/1798761600000-SimplifyTripRouteAssignments';
 import { RemoveDriverPhoneUniqueness1798848000000 } from '../src/infrastructure/database/migrations/1798848000000-RemoveDriverPhoneUniqueness';
 import { CreateStatusHistory1798934400000 } from '../src/infrastructure/database/migrations/1798934400000-CreateStatusHistory';
+import { EnsureStatusHistoryChecks1799020800000 } from '../src/infrastructure/database/migrations/1799020800000-EnsureStatusHistoryChecks';
 import { DistributionCentersRepository } from '../src/modules/distribution-centers/distribution-centers.repository';
 import { RouteEntity } from '../src/modules/routes/route.entity';
 import { RoutesRepository } from '../src/modules/routes/routes.repository';
@@ -36,6 +37,14 @@ describe('Trip migrations (isolated PostgreSQL schema)', () => {
       CreateRoutePersistence1795824000000,
       UnifyRoutePoints1796428800000,
     ];
+    const tripMigrations = [
+      CreateTripDirectories1796860800000,
+      CreateTrips1796860801000,
+      SimplifyTripRouteAssignments1798761600000,
+      RemoveDriverPhoneUniqueness1798848000000,
+      CreateStatusHistory1798934400000,
+      EnsureStatusHistoryChecks1799020800000,
+    ];
     source = new DataSource({
       ...options,
       schema,
@@ -58,14 +67,7 @@ describe('Trip migrations (isolated PostgreSQL schema)', () => {
     });
     await source.destroy();
     source.setOptions({
-      migrations: [
-        ...existing,
-        CreateTripDirectories1796860800000,
-        CreateTrips1796860801000,
-        SimplifyTripRouteAssignments1798761600000,
-        RemoveDriverPhoneUniqueness1798848000000,
-        CreateStatusHistory1798934400000,
-      ],
+      migrations: [...existing, ...tripMigrations.slice(0, -1)],
     });
     await source.initialize();
     await source.runMigrations();
@@ -80,13 +82,8 @@ describe('Trip migrations (isolated PostgreSQL schema)', () => {
         DROP CONSTRAINT route_status_history_to_status_check,
         DROP CONSTRAINT route_status_history_author_check;
     `);
-    const repairRunner = source.createQueryRunner();
-    try {
-      await repairRunner.connect();
-      await new CreateStatusHistory1798934400000().up(repairRunner);
-    } finally {
-      await repairRunner.release();
-    }
+    source.setOptions({ migrations: [...existing, ...tripMigrations] });
+    await source.runMigrations();
     const historyChecks = await source.query<{ conname: string }[]>(
       "SELECT conname FROM pg_constraint WHERE conrelid IN ('trip_status_history'::regclass, 'route_status_history'::regclass) AND contype = 'c' ORDER BY conname",
     );
@@ -98,7 +95,8 @@ describe('Trip migrations (isolated PostgreSQL schema)', () => {
       'trip_status_history_from_status_check',
       'trip_status_history_to_status_check',
     ]);
-    for (let index = 0; index < 5; index += 1) await source.undoLastMigration();
+    for (let index = 0; index < tripMigrations.length; index += 1)
+      await source.undoLastMigration();
     expect(
       await source.getRepository(RouteEntity).findOneByOrFail({ id: route.id }),
     ).toMatchObject({

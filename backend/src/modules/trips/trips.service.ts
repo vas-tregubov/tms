@@ -2,7 +2,10 @@ import { HttpStatus, Injectable } from '@nestjs/common';
 import { QueryFailedError } from 'typeorm';
 
 import { ApiException } from '../../infrastructure/http/api.exception';
-import { paginationOffset } from '../../infrastructure/http/list-query.dto';
+import {
+  paginationOffset,
+  PaginationQueryDto,
+} from '../../infrastructure/http/list-query.dto';
 import { RequestValidationException } from '../../infrastructure/http/request-validation.pipe';
 import type { RouteEntity } from '../routes/route.entity';
 import { CreateTripDto } from './dto/create-trip.dto';
@@ -140,7 +143,11 @@ export class TripsService {
         Date.parse(input.endsAt) <= Date.parse(input.startsAt)
       )
         throw new RequestValidationException([
-          { field: 'endsAt', code: 'INVALID_RANGE', message: 'endsAt must follow startsAt.' },
+          {
+            field: 'endsAt',
+            code: 'INVALID_RANGE',
+            message: 'endsAt must follow startsAt.',
+          },
         ]);
       const trip = await this.trips.update(id, input);
       if (!trip) throw notFound();
@@ -148,6 +155,13 @@ export class TripsService {
     } catch (error) {
       this.rethrow(error);
     }
+  }
+
+  async history(id: string, query: PaginationQueryDto) {
+    paginationOffset(query);
+    const result = await this.trips.history(id, query);
+    if (!result) throw notFound();
+    return result;
   }
 
   private rethrow(error: unknown): never {
@@ -160,7 +174,11 @@ export class TripsService {
     }
     if (error instanceof TripConflictError && error.code === 'INVALID_INTERVAL')
       throw new RequestValidationException([
-        { field: 'endsAt', code: 'INVALID_RANGE', message: 'endsAt must follow startsAt.' },
+        {
+          field: 'endsAt',
+          code: 'INVALID_RANGE',
+          message: 'endsAt must follow startsAt.',
+        },
       ]);
     if (error instanceof TripConflictError)
       throw new ApiException(HttpStatus.CONFLICT, {

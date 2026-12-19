@@ -13,6 +13,8 @@ import { UnifyRoutePoints1796428800000 } from '../src/infrastructure/database/mi
 import { CreateTripDirectories1796860800000 } from '../src/infrastructure/database/migrations/1796860800000-CreateTripDirectories';
 import { CreateTrips1796860801000 } from '../src/infrastructure/database/migrations/1796860801000-CreateTrips';
 import { SimplifyTripRouteAssignments1798761600000 } from '../src/infrastructure/database/migrations/1798761600000-SimplifyTripRouteAssignments';
+import { RemoveDriverPhoneUniqueness1798848000000 } from '../src/infrastructure/database/migrations/1798848000000-RemoveDriverPhoneUniqueness';
+import { CreateStatusHistory1798934400000 } from '../src/infrastructure/database/migrations/1798934400000-CreateStatusHistory';
 import { DistributionCentersRepository } from '../src/modules/distribution-centers/distribution-centers.repository';
 import { DriverEntity } from '../src/modules/drivers/driver.entity';
 import { RouteEntity } from '../src/modules/routes/route.entity';
@@ -47,6 +49,8 @@ describe('Trips HTTP API (PostgreSQL)', () => {
         CreateTripDirectories1796860800000,
         CreateTrips1796860801000,
         SimplifyTripRouteAssignments1798761600000,
+        RemoveDriverPhoneUniqueness1798848000000,
+        CreateStatusHistory1798934400000,
       ],
     });
     await source.initialize();
@@ -72,7 +76,8 @@ describe('Trips HTTP API (PostgreSQL)', () => {
   });
 
   beforeEach(async () => {
-    await source.query(`TRUNCATE "${schema}".trip_routes, "${schema}".trips,
+    await source.query(`TRUNCATE "${schema}".trip_status_history, "${schema}".route_status_history,
+      "${schema}".trip_routes, "${schema}".trips,
       "${schema}".routes, "${schema}".drivers,
       "${schema}".vehicles, "${schema}".distribution_centers, "${schema}".logistics_points, "${schema}".points`);
     [driver, otherDriver] = await source.getRepository(DriverEntity).save([
@@ -179,6 +184,20 @@ describe('Trips HTTP API (PostgreSQL)', () => {
       ids[0],
     ]);
     expect(memberships.map(({ position }) => position)).toEqual([1, 2]);
+    const tripHistory = await request(app.getHttpServer())
+      .get(`/api/trips/${trip.id}/status-history`)
+      .expect(200);
+    expect(tripHistory.body).toMatchObject({
+      total: 1,
+      items: [{ status: 'assigned', author: 'System' }],
+    });
+    const routeHistory = await request(app.getHttpServer())
+      .get(`/api/routes/${ids[0]}/status-history`)
+      .expect(200);
+    expect(routeHistory.body).toMatchObject({
+      total: 1,
+      items: [{ status: 'assigned', author: 'System' }],
+    });
   });
 
   it('reads real directories with pagination, search, deterministic ordering and no archived records', async () => {
@@ -206,6 +225,17 @@ describe('Trips HTTP API (PostgreSQL)', () => {
     await request(app.getHttpServer())
       .get('/api/drivers?limit=101')
       .expect(400);
+  });
+
+  it('allows different Drivers to share a company phone number', async () => {
+    await source.getRepository(DriverEntity).save({
+      firstName: 'Анна',
+      lastName: 'Сидорова',
+      phone: driver.phone,
+    });
+    expect(
+      await source.getRepository(DriverEntity).countBy({ phone: driver.phone }),
+    ).toBe(2);
   });
 
   it('filters by the UTC start date, paginates on the server and searches Driver/Vehicle fields', async () => {
@@ -391,7 +421,9 @@ describe('Trips HTTP API (PostgreSQL)', () => {
       .expect(200);
     expect((changed.body as TripResponse).comment).toBeNull();
     expect(
-      (changed.body as TripResponse).routes.find((route) => route.id === ids[0]),
+      (changed.body as TripResponse).routes.find(
+        (route) => route.id === ids[0],
+      ),
     ).toMatchObject({
       date: '2026-12-20',
       startPoint: { name: 'Renamed depot' },
@@ -425,9 +457,37 @@ describe('Trips HTTP API (PostgreSQL)', () => {
       vehicle: { id: otherVehicle.id },
       comment: 'Updated before execution',
     });
-    expect((updated.body as TripResponse).routes.map((route) => route.id)).toEqual([
-      ids[3], ids[2],
-    ]);
+    expect(
+      (updated.body as TripResponse).routes.map((route) => route.id),
+    ).toEqual([ids[3], ids[2]]);
+    expect(
+      await source
+        .getRepository(RouteEntity)
+        .createQueryBuilder('route')
+        .select('route.status', 'status')
+        .where('route.id IN (:...ids)', { ids: [ids[0], ids[1]] })
+        .getRawMany<{ status: string }>()
+        .then((routes) => routes.map((route) => route.status)),
+    ).toEqual(['created', 'created']);
+    expect(
+      await source
+        .getRepository(RouteEntity)
+        .createQueryBuilder('route')
+        .select('route.status', 'status')
+        .where('route.id IN (:...ids)', { ids: [ids[2], ids[3]] })
+        .getRawMany<{ status: string }>()
+        .then((routes) => routes.map((route) => route.status)),
+    ).toEqual(['assigned', 'assigned']);
+    const releasedHistory = await request(app.getHttpServer())
+      .get(`/api/routes/${ids[0]}/status-history`)
+      .expect(200);
+    expect(releasedHistory.body).toMatchObject({
+      total: 2,
+      items: [
+        { status: 'assigned', author: 'System' },
+        { status: 'created', author: 'System' },
+      ],
+    });
     await request(app.getHttpServer())
       .patch(`/api/trips/${trip.id}`)
       .send({})
@@ -436,10 +496,11 @@ describe('Trips HTTP API (PostgreSQL)', () => {
       .patch(`/api/trips/${trip.id}`)
       .send({ status: 'completed' })
       .expect(400);
-    const unchanged = (await request(app.getHttpServer())
-      .get(`/api/trips/${trip.id}`)
-      .expect(200)).body as TripResponse;
+    const unchanged = (
+      await request(app.getHttpServer())
+        .get(`/api/trips/${trip.id}`)
+        .expect(200)
+    ).body as TripResponse;
     expect(unchanged).toMatchObject(trip);
   });
-
 });

@@ -144,9 +144,7 @@ const CreateTripForm = ({
           <h2 id="trip-basics-title" className="mb-4 text-base font-semibold">
             Основные данные
           </h2>
-          <p className="mb-4 text-sm text-muted">
-            Время указано по UTC.
-          </p>
+          <p className="mb-4 text-sm text-muted">Время указано по UTC.</p>
           <div className="grid grid-cols-5 items-start gap-4">
             <DateInput
               id={`${formId}-date`}

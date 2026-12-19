@@ -11,6 +11,7 @@ import {
 } from '@nestjs/common';
 import type { Response } from 'express';
 
+import { PaginationQueryDto } from '../../infrastructure/http/list-query.dto';
 import { CreateTripDto } from './dto/create-trip.dto';
 import { ListTripsQueryDto } from './dto/list-trips-query.dto';
 import { UpdateTripDto } from './dto/update-trip.dto';
@@ -48,4 +49,11 @@ export class TripsController {
     return this.trips.update(id, input);
   }
 
+  @Get(':id/status-history')
+  history(
+    @Param('id', new ParseUUIDPipe()) id: string,
+    @Query() query: PaginationQueryDto,
+  ) {
+    return this.trips.history(id, query);
+  }
 }

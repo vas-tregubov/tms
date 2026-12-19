@@ -3,11 +3,12 @@ import { useState } from 'react'
 import { Link, useLocation, useNavigate, useParams } from 'react-router'
 
 import { formatDriverName, type Driver } from '@/entities/driver'
-import { useGetRoutesQuery } from '@/entities/route'
+import { useGetAllAvailableRoutesQuery } from '@/entities/route'
 import {
   getTripStatusOption,
   useGetTripReferencesQuery,
   useGetTripByIdQuery,
+  useGetTripTimelineQuery,
   useUpdateTripMutation,
 } from '@/entities/trip'
 import type { Vehicle } from '@/entities/vehicle'
@@ -16,11 +17,16 @@ import { tripInstant } from '@/shared/lib/date-time'
 import EditIcon from '@/shared/assets/icons/edit.svg?react'
 import Breadcrumbs from '@/shared/ui/breadcrumbs'
 import Button from '@/shared/ui/button'
+import DateInput from '@/shared/ui/date-input'
+import Input from '@/shared/ui/input'
 import Loader from '@/shared/ui/loader'
 import Modal from '@/shared/ui/modal'
+import Select from '@/shared/ui/select'
 import StatusBadge from '@/shared/ui/status-badge'
 
 import TripRoutes from './TripRoutes'
+import TripHistory from './TripHistory'
+import TripTimeline from './TripTimeline'
 
 const TripDetailsPage = () => {
   const [isEditing, setIsEditing] = useState(false)
@@ -43,7 +49,8 @@ const TripDetailsPage = () => {
   const query = useGetTripByIdQuery(tripId ?? skipToken)
   const trip = query.currentData
   const references = useGetTripReferencesQuery()
-  const routeOptions = useGetRoutesQuery({ page: 1, limit: 100 })
+  const routeOptions = useGetAllAvailableRoutesQuery()
+  const timeline = useGetTripTimelineQuery(trip?.id ?? skipToken)
   if (query.isLoading || (!trip && query.isFetching))
     return <Loader label="Загрузка рейса" />
   if ((!trip && query.isError) || !tripId) {
@@ -76,8 +83,8 @@ const TripDetailsPage = () => {
       'Дата окончания',
       (trip.endDate ?? trip.date).split('-').reverse().join('.'),
     ],
-    ['Время начала', trip.startTime],
-    ['Время окончания', trip.endTime],
+    ['Время начала (UTC)', trip.startTime],
+    ['Время окончания (UTC)', trip.endTime],
     ['Водитель', formatDriverName(trip.driver)],
     [
       'Транспортное средство',
@@ -125,7 +132,9 @@ const TripDetailsPage = () => {
           </div>
           <Button
             variant="secondary"
-            disabled={trip.status === 'completed' || trip.status === 'intransit'}
+            disabled={
+              trip.status === 'completed' || trip.status === 'intransit'
+            }
             onClick={() => {
               setDraft({
                 date: trip.date,
@@ -152,7 +161,7 @@ const TripDetailsPage = () => {
           <Button onClick={() => query.refetch()}>Повторить</Button>
         </p>
       )}
-      <div className="grid min-w-0 grid-cols-1 items-start gap-5">
+      <div className="grid min-w-0 grid-cols-2 items-start gap-5">
         <section
           aria-labelledby="trip-info-title"
           className="min-w-0 self-stretch rounded-card border border-border bg-surface shadow-card"
@@ -175,6 +184,7 @@ const TripDetailsPage = () => {
             ))}
           </dl>
         </section>
+        <TripTimeline status={trip.status} query={timeline} />
       </div>
       <section
         aria-labelledby="trip-routes-title"
@@ -187,6 +197,18 @@ const TripDetailsPage = () => {
           Маршруты в рейсе
         </h2>
         <TripRoutes routes={trip.routes} />
+      </section>
+      <section
+        aria-labelledby="trip-history-title"
+        className="min-w-0 rounded-card border border-border bg-surface p-4 shadow-card"
+      >
+        <h2
+          id="trip-history-title"
+          className="mb-4 text-base leading-6 font-semibold"
+        >
+          История статусов
+        </h2>
+        <TripHistory query={timeline} />
       </section>
       <Modal
         isOpen={isEditing}
@@ -241,64 +263,195 @@ const TripDetailsPage = () => {
           <div className="flex max-h-[65vh] flex-col gap-4 overflow-y-auto">
             <p className="text-sm text-muted">Время указано по UTC.</p>
             <div className="grid grid-cols-2 gap-3">
-              <label className="text-sm">Дата начала
-                <input type="date" value={draft.date} disabled={update.isLoading} onChange={(event) => setDraft({ ...draft, date: event.target.value })} className="mt-1 w-full rounded-control border border-border p-2" />
-              </label>
-              <label className="text-sm">Время начала
-                <input type="time" value={draft.startTime} disabled={update.isLoading} onChange={(event) => setDraft({ ...draft, startTime: event.target.value })} className="mt-1 w-full rounded-control border border-border p-2" />
-              </label>
-              <label className="text-sm">Дата окончания
-                <input type="date" value={draft.endDate} disabled={update.isLoading} onChange={(event) => setDraft({ ...draft, endDate: event.target.value })} className="mt-1 w-full rounded-control border border-border p-2" />
-              </label>
-              <label className="text-sm">Время окончания
-                <input type="time" value={draft.endTime} disabled={update.isLoading} onChange={(event) => setDraft({ ...draft, endTime: event.target.value })} className="mt-1 w-full rounded-control border border-border p-2" />
-              </label>
+              <DateInput
+                label="Дата начала"
+                value={draft.date}
+                disabled={update.isLoading}
+                onChange={(event) =>
+                  setDraft({ ...draft, date: event.target.value })
+                }
+              />
+              <Input
+                type="time"
+                label="Время начала (UTC)"
+                value={draft.startTime}
+                disabled={update.isLoading}
+                onChange={(event) =>
+                  setDraft({ ...draft, startTime: event.target.value })
+                }
+              />
+              <DateInput
+                label="Дата окончания"
+                value={draft.endDate}
+                disabled={update.isLoading}
+                onChange={(event) =>
+                  setDraft({ ...draft, endDate: event.target.value })
+                }
+              />
+              <Input
+                type="time"
+                label="Время окончания (UTC)"
+                value={draft.endTime}
+                disabled={update.isLoading}
+                onChange={(event) =>
+                  setDraft({ ...draft, endTime: event.target.value })
+                }
+              />
             </div>
-            <label className="text-sm">Водитель
-              <select value={draft.driverId} disabled={update.isLoading || references.isLoading} onChange={(event) => setDraft({ ...draft, driverId: event.target.value })} className="mt-1 w-full rounded-control border border-border p-2">
-                {(references.data?.drivers ?? []).map((driver: Driver) => <option key={driver.id} value={driver.id}>{formatDriverName(driver)}</option>)}
-              </select>
-            </label>
-            <label className="text-sm">Автомобиль
-              <select value={draft.vehicleId} disabled={update.isLoading || references.isLoading} onChange={(event) => setDraft({ ...draft, vehicleId: event.target.value })} className="mt-1 w-full rounded-control border border-border p-2">
-                {(references.data?.vehicles ?? []).map((vehicle: Vehicle) => <option key={vehicle.id} value={vehicle.id}>{vehicle.registrationNumber} · {vehicle.type}</option>)}
-              </select>
-            </label>
+            <Select
+              label="Водитель"
+              value={draft.driverId}
+              disabled={update.isLoading || references.isLoading}
+              onChange={(event) =>
+                setDraft({ ...draft, driverId: event.target.value })
+              }
+            >
+              {(references.data?.drivers ?? []).map((driver: Driver) => (
+                <option key={driver.id} value={driver.id}>
+                  {formatDriverName(driver)}
+                </option>
+              ))}
+            </Select>
+            <Select
+              label="Автомобиль"
+              value={draft.vehicleId}
+              disabled={update.isLoading || references.isLoading}
+              onChange={(event) =>
+                setDraft({ ...draft, vehicleId: event.target.value })
+              }
+            >
+              {(references.data?.vehicles ?? []).map((vehicle: Vehicle) => (
+                <option key={vehicle.id} value={vehicle.id}>
+                  {vehicle.registrationNumber} · {vehicle.type}
+                </option>
+              ))}
+            </Select>
             <fieldset className="text-sm">
-              <legend className="mb-2 font-medium">Маршруты в порядке выполнения</legend>
+              <legend className="mb-2 font-medium">
+                Маршруты в порядке выполнения
+              </legend>
               {routeOptions.isLoading && <p>Загрузка маршрутов…</p>}
               <ol className="flex flex-col gap-2">
                 {draft.routeIds.map((id, index) => {
-                  const route = [...trip.routes, ...(routeOptions.data?.items ?? [])].find((item) => item.id === id)
-                  return <li key={id} className="flex items-center justify-between gap-2 rounded-control border border-border p-2">
-                    <span>{route ? `${route.number} · ${route.startPoint.name} → ${route.endPoint.name}` : id}</span>
-                    <span className="flex gap-1">
-                      <button type="button" aria-label="Переместить выше" disabled={index === 0 || update.isLoading} onClick={() => setDraft({ ...draft, routeIds: draft.routeIds.map((item, position, all) => position === index ? all[index - 1] : position === index - 1 ? all[index] : item) })}>↑</button>
-                      <button type="button" aria-label="Переместить ниже" disabled={index === draft.routeIds.length - 1 || update.isLoading} onClick={() => setDraft({ ...draft, routeIds: draft.routeIds.map((item, position, all) => position === index ? all[index + 1] : position === index + 1 ? all[index] : item) })}>↓</button>
-                      <button type="button" disabled={draft.routeIds.length === 1 || update.isLoading} onClick={() => setDraft({ ...draft, routeIds: draft.routeIds.filter((item) => item !== id) })}>Убрать</button>
-                    </span>
-                  </li>
+                  const route = [
+                    ...trip.routes,
+                    ...(routeOptions.data ?? []),
+                  ].find((item) => item.id === id)
+                  return (
+                    <li
+                      key={id}
+                      className="flex items-center justify-between gap-2 rounded-control border border-border p-2"
+                    >
+                      <span>
+                        {route
+                          ? `${route.number} · ${route.startPoint.name} → ${route.endPoint.name}`
+                          : id}
+                      </span>
+                      <span className="flex gap-1">
+                        <Button
+                          variant="secondary"
+                          aria-label="Переместить выше"
+                          disabled={index === 0 || update.isLoading}
+                          onClick={() =>
+                            setDraft({
+                              ...draft,
+                              routeIds: draft.routeIds.map(
+                                (item, position, all) =>
+                                  position === index
+                                    ? all[index - 1]
+                                    : position === index - 1
+                                      ? all[index]
+                                      : item,
+                              ),
+                            })
+                          }
+                        >
+                          ↑
+                        </Button>
+                        <Button
+                          variant="secondary"
+                          aria-label="Переместить ниже"
+                          disabled={
+                            index === draft.routeIds.length - 1 ||
+                            update.isLoading
+                          }
+                          onClick={() =>
+                            setDraft({
+                              ...draft,
+                              routeIds: draft.routeIds.map(
+                                (item, position, all) =>
+                                  position === index
+                                    ? all[index + 1]
+                                    : position === index + 1
+                                      ? all[index]
+                                      : item,
+                              ),
+                            })
+                          }
+                        >
+                          ↓
+                        </Button>
+                        <Button
+                          variant="secondary"
+                          disabled={
+                            draft.routeIds.length === 1 || update.isLoading
+                          }
+                          onClick={() =>
+                            setDraft({
+                              ...draft,
+                              routeIds: draft.routeIds.filter(
+                                (item) => item !== id,
+                              ),
+                            })
+                          }
+                        >
+                          Убрать
+                        </Button>
+                      </span>
+                    </li>
+                  )
                 })}
               </ol>
-              <label className="mt-2 block">Добавить маршрут
-                <select defaultValue="" disabled={update.isLoading || routeOptions.isLoading} onChange={(event) => {
+              <Select
+                label="Добавить маршрут"
+                defaultValue=""
+                disabled={update.isLoading || routeOptions.isLoading}
+                onChange={(event) => {
                   const id = event.target.value
-                  if (id && !draft.routeIds.includes(id)) setDraft({ ...draft, routeIds: [...draft.routeIds, id] })
+                  if (id && !draft.routeIds.includes(id))
+                    setDraft({ ...draft, routeIds: [...draft.routeIds, id] })
                   event.target.value = ''
-                }} className="mt-1 w-full rounded-control border border-border p-2">
-                  <option value="">Выберите созданный маршрут</option>
-                  {(routeOptions.data?.items ?? []).filter((route) => route.status === 'created' && !draft.routeIds.includes(route.id)).map((route) => <option key={route.id} value={route.id}>{route.number} · {route.startPoint.name} → {route.endPoint.name}</option>)}
-                </select>
-              </label>
+                }}
+              >
+                <option value="">Выберите созданный маршрут</option>
+                {(routeOptions.data ?? [])
+                  .filter((route) => !draft.routeIds.includes(route.id))
+                  .map((route) => (
+                    <option key={route.id} value={route.id}>
+                      {route.number} · {route.startPoint.name} →{' '}
+                      {route.endPoint.name}
+                    </option>
+                  ))}
+              </Select>
             </fieldset>
-            <label htmlFor="edit-trip-comment" className="text-sm">Комментарий / особые условия</label>
-            <textarea id="edit-trip-comment" value={draft.comment} disabled={update.isLoading} onChange={(event) => setDraft({ ...draft, comment: event.target.value })} className="min-h-24 w-full rounded-control border border-border p-3 text-sm" />
+            <label htmlFor="edit-trip-comment" className="text-sm">
+              Комментарий / особые условия
+            </label>
+            <textarea
+              id="edit-trip-comment"
+              value={draft.comment}
+              disabled={update.isLoading}
+              onChange={(event) =>
+                setDraft({ ...draft, comment: event.target.value })
+              }
+              className="min-h-24 w-full rounded-control border border-border p-3 text-sm"
+            />
           </div>
         )}
         {update.isError && (
           <p role="alert" className="mt-3 text-sm text-danger">
-            Не удалось сохранить рейс. Проверьте занятость ресурсов и доступность маршрутов, затем повторите
-            попытку.
+            Не удалось сохранить рейс. Проверьте занятость ресурсов и
+            доступность маршрутов, затем повторите попытку.
           </p>
         )}
       </Modal>

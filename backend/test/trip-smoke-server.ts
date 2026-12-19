@@ -10,6 +10,9 @@ import { CreateRoutePersistence1795824000000 } from '../src/infrastructure/datab
 import { UnifyRoutePoints1796428800000 } from '../src/infrastructure/database/migrations/1796428800000-UnifyRoutePoints';
 import { CreateTripDirectories1796860800000 } from '../src/infrastructure/database/migrations/1796860800000-CreateTripDirectories';
 import { CreateTrips1796860801000 } from '../src/infrastructure/database/migrations/1796860801000-CreateTrips';
+import { SimplifyTripRouteAssignments1798761600000 } from '../src/infrastructure/database/migrations/1798761600000-SimplifyTripRouteAssignments';
+import { RemoveDriverPhoneUniqueness1798848000000 } from '../src/infrastructure/database/migrations/1798848000000-RemoveDriverPhoneUniqueness';
+import { CreateStatusHistory1798934400000 } from '../src/infrastructure/database/migrations/1798934400000-CreateStatusHistory';
 import { DistributionCentersRepository } from '../src/modules/distribution-centers/distribution-centers.repository';
 import { DriverEntity } from '../src/modules/drivers/driver.entity';
 import { RoutesRepository } from '../src/modules/routes/routes.repository';
@@ -29,6 +32,9 @@ const start = async () => {
       UnifyRoutePoints1796428800000,
       CreateTripDirectories1796860800000,
       CreateTrips1796860801000,
+      SimplifyTripRouteAssignments1798761600000,
+      RemoveDriverPhoneUniqueness1798848000000,
+      CreateStatusHistory1798934400000,
     ],
   });
   await source.initialize();

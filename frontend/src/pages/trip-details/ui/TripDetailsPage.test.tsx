@@ -1,5 +1,6 @@
 import {
   installDialogTestMethods,
+  httpPage,
   makeTripStore,
   tripFixtureResponse,
   tripResponse,
@@ -105,6 +106,43 @@ it('PATCHes editable Trip fields and retains the draft on network failure for re
     vehicleId: tripResponse.vehicle.id,
     routeIds: tripResponse.routes.map(({ id }) => id),
     comment: 'New comment',
+  })
+})
+
+it('offers available Routes from pages beyond the first hundred', async () => {
+  fetch.mockImplementation(async (input) => {
+    const url = new URL((input as Request).url)
+    if (
+      url.pathname === '/api/routes' &&
+      url.searchParams.get('status') === 'created'
+    ) {
+      const page = Number(url.searchParams.get('page'))
+      const items =
+        page === 1
+          ? Array.from({ length: 100 }, (_, index) => ({
+              ...tripRoutes[0],
+              id: `route-page-one-${index}`,
+              status: 'created' as const,
+            }))
+          : [
+              {
+                ...tripRoutes[0],
+                id: 'route-beyond-first-page',
+                number: 'MR-BEYOND-FIRST-PAGE',
+                status: 'created' as const,
+              },
+            ]
+      return Response.json(httpPage(items, 101, page, 100))
+    }
+    return tripFixtureResponse(input as Request)
+  })
+  renderPage()
+  fireEvent.click(await screen.findByRole('button', { name: 'Редактировать' }))
+  const selector = await screen.findByRole('combobox', {
+    name: 'Добавить маршрут',
+  })
+  await within(selector).findByRole('option', {
+    name: /MR-BEYOND-FIRST-PAGE/,
   })
 })
 

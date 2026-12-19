@@ -1,3 +1,12 @@
+import type { TripStatus } from '../model/types'
+
+export type TripStatusRecord = {
+  status: TripStatus
+  occurredAt: string
+  author: string
+  comment?: string | null
+}
+
 export type CreateTripInput = {
   date: string
   endDate: string

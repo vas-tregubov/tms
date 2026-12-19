@@ -1,10 +1,11 @@
-import { baseApi } from '@/shared/api'
+import { baseApi, readAllPages } from '@/shared/api'
 
 import type { Route } from '../model/types'
 import type {
   RouteListParams,
   RouteListResponse,
   RouteResponse,
+  RouteStatusHistoryItem,
   RouteSummary,
 } from './httpTypes'
 import {
@@ -13,8 +14,10 @@ import {
   getMockRoutes,
   updateMockRoute,
 } from './mockRouteSource'
+import { mockRouteTimelines } from './mockRouteTimelines'
 import type {
   CreateRouteInput,
+  RouteStatusRecord,
   UpdateRouteInput,
 } from './types'
 
@@ -29,9 +32,22 @@ const routeApi = baseApi
         providesTags: ['Route'],
         query: (params) => ({ url: '/routes', params }),
       }),
+      getAllAvailableRoutes: build.query<RouteSummary[], void>({
+        queryFn: (_arg, _api, _extraOptions, query) =>
+          readAllPages<RouteSummary>(query, '/routes?status=created'),
+        providesTags: ['Route'],
+      }),
       getHttpRouteById: build.query<RouteResponse, string>({
         query: (id) => `/routes/${encodeURIComponent(id)}`,
         providesTags: (_result, _error, id) => [{ type: 'Route', id }],
+      }),
+      getHttpRouteTimeline: build.query<RouteStatusHistoryItem[], string>({
+        queryFn: (id, _api, _options, query) =>
+          readAllPages<RouteStatusHistoryItem>(
+            query,
+            `/routes/${encodeURIComponent(id)}/status-history`,
+          ),
+        providesTags: ['Route'],
       }),
       getRoutesByIds: build.query<RouteSummary[], string[]>({
         queryFn: async (ids, _api, _options, query) => {
@@ -95,16 +111,32 @@ const routeApi = baseApi
             : { error: { status: 404, message: 'Маршрут не найден' } }
         },
       }),
+      getRouteTimeline: build.query<RouteStatusRecord[], string>({
+        queryFn: async (id) => {
+          await waitForMockResponse()
+          if (!getMockRoutes().some((route) => route.id === id)) {
+            return { error: { status: 404, message: 'Маршрут не найден' } }
+          }
+          // Defensive fallback for incomplete mock data, not a status-event domain rule.
+          const timeline = Object.hasOwn(mockRouteTimelines, id)
+            ? mockRouteTimelines[id]
+            : []
+          return { data: timeline }
+        },
+      }),
     }),
   })
 
 export const {
   useGetRoutesQuery,
+  useGetAllAvailableRoutesQuery,
   useGetHttpRouteByIdQuery,
+  useGetHttpRouteTimelineQuery,
   useGetRoutesByIdsQuery,
   useGetMockRoutesQuery,
   useGetRoutePointsQuery,
   useCreateRouteMutation,
   useUpdateRouteMutation,
   useGetRouteByIdQuery,
+  useGetRouteTimelineQuery,
 } = routeApi

@@ -1,8 +1,6 @@
 import type { MigrationInterface, QueryRunner } from 'typeorm';
 
-export class SimplifyTripRouteAssignments1798761600000
-  implements MigrationInterface
-{
+export class SimplifyTripRouteAssignments1798761600000 implements MigrationInterface {
   name = 'SimplifyTripRouteAssignments1798761600000';
 
   async up(queryRunner: QueryRunner): Promise<void> {

@@ -68,7 +68,7 @@ Names are not unique. Do not store a duplicate `fullName`; format the name for t
 UI from its parts. API responses include `middleName: null` when absent; PATCH
 omission retains it and explicit `null` clears it. Search uses all name parts;
 the directory sorts by last name, first name, middle name (missing first), then ID.
-Phone canonicalization and directory uniqueness input policy remain open.
+Phone numbers may be shared by multiple Drivers; phone canonicalization remains open.
 
 ## Vehicle
 
@@ -130,6 +130,15 @@ to `created`; newly selected Routes become `assigned` atomically. Once the Trip
 is `intransit` or `completed`, ordinary edits return
 409 without writes. Exceptional changes after execution begins are out of scope.
 There is no DELETE or manual status-transition endpoint in this slice.
+
+## Status History
+
+Trip and Route status histories record persisted status changes, with UTC event
+timestamps and the server-resolved actor. Creating a Trip records its initial
+`assigned` status and the assignment of its Routes atomically. Before execution,
+editing the Route composition records Routes that become `assigned` or return to
+`created`. History is append-only and does not record edits, snapshots or prior
+assignment relationships.
 
 ## Optional Comments and PATCH
 

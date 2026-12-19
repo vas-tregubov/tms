@@ -2,6 +2,7 @@ import {
   httpPage,
   makeTripStore,
   tripFixtureResponse,
+  tripHistory,
   tripResponse,
 } from '@/test/tripFixtures'
 import { renderHook, waitFor } from '@testing-library/react'
@@ -15,6 +16,7 @@ import {
   useGetTripByIdQuery,
   useGetTripReferencesQuery,
   useGetTripsQuery,
+  useGetTripTimelineQuery,
 } from './tripApi'
 
 let store: ReturnType<typeof makeTripStore>
@@ -110,4 +112,16 @@ it('reads all reference pages so Drivers beyond the first hundred remain selecta
   await waitFor(() => expect(result.current.isSuccess).toBe(true))
   expect(result.current.data?.drivers).toHaveLength(101)
   expect(result.current.data?.drivers.at(-1)?.id).toBe('last-driver')
+})
+
+it('loads recorded status history from the Trip status-history endpoint', async () => {
+  const { result } = renderHook(
+    () => useGetTripTimelineQuery(tripResponse.id),
+    { wrapper },
+  )
+  await waitFor(() => expect(result.current.isSuccess).toBe(true))
+  expect(result.current.data).toEqual(tripHistory)
+  expect(new URL((fetch.mock.calls[0][0] as Request).url).pathname).toBe(
+    `/api/trips/${tripResponse.id}/status-history`,
+  )
 })

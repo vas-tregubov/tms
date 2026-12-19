@@ -3,8 +3,11 @@ import { Link, useLocation, useNavigate, useParams } from 'react-router'
 
 import {
   getRouteStatusOption,
+  getRouteTimelineProgress,
   useGetHttpRouteByIdQuery,
+  useGetHttpRouteTimelineQuery,
   useGetRouteByIdQuery,
+  useGetRouteTimelineQuery,
 } from '@/entities/route'
 
 import EditIcon from '@/shared/assets/icons/edit.svg?react'
@@ -13,6 +16,7 @@ import Button from '@/shared/ui/button'
 import Loader from '@/shared/ui/loader'
 import Select from '@/shared/ui/select'
 import StatusBadge from '@/shared/ui/status-badge'
+import StatusTimeline, { TimelineItem } from '@/shared/ui/status-timeline'
 
 const RouteDetailsPage = () => {
   const { routeId } = useParams<{ routeId: string }>()
@@ -38,6 +42,14 @@ const RouteDetailsPage = () => {
     error,
     refetch,
   } = isServerRoute ? serverQuery : legacyQuery
+  const serverTimeline = useGetHttpRouteTimelineQuery(
+    isServerRoute && route ? route.id : skipToken,
+  )
+  const legacyTimeline = useGetRouteTimelineQuery(
+    !isServerRoute && route ? route.id : skipToken,
+  )
+  const timeline = isServerRoute ? serverTimeline : legacyTimeline
+
   if (isLoading || (!route && isFetching)) {
     return (
       <div className="flex justify-center py-10">
@@ -129,7 +141,7 @@ const RouteDetailsPage = () => {
         </div>
       </div>
 
-      <div className="grid min-w-0 grid-cols-1 items-start gap-5">
+      <div className="grid min-w-0 grid-cols-2 items-start gap-5">
         <section
           aria-labelledby="route-information-title"
           className="min-h-[352px] min-w-0 self-stretch rounded-card border border-border bg-surface shadow-card"
@@ -164,6 +176,37 @@ const RouteDetailsPage = () => {
             Статус маршрута
           </h2>
           <div className="flex flex-col gap-4 px-4 pb-4">
+            {timeline.isLoading ||
+            (!timeline.currentData && timeline.isFetching) ? (
+              <Loader label="Загрузка статусов маршрута" />
+            ) : timeline.isError ? (
+              <div className="flex flex-col items-start gap-2">
+                <p role="alert" className="text-sm">
+                  Не удалось загрузить статусы маршрута.
+                </p>
+                <Button variant="secondary" onClick={() => timeline.refetch()}>
+                  Повторить загрузку статусов
+                </Button>
+              </div>
+            ) : (
+              <StatusTimeline>
+                {getRouteTimelineProgress(
+                  route.status,
+                  timeline.currentData ?? [],
+                ).map((item, index, items) => (
+                  <TimelineItem
+                    key={`${item.status}-${item.dateTime}`}
+                    status={
+                      getRouteStatusOption(item.status)?.label ?? item.status
+                    }
+                    dateTime={item.dateTime}
+                    author={item.author}
+                    state={item.state}
+                    showConnector={index < items.length - 1}
+                  />
+                ))}
+              </StatusTimeline>
+            )}
             <div className="pt-2">
               <Select
                 label="Изменить статус"

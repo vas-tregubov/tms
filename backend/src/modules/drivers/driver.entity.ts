@@ -1,4 +1,4 @@
-import { Column, Entity, Index, PrimaryColumn } from 'typeorm';
+import { Column, Entity, PrimaryColumn } from 'typeorm';
 
 @Entity('drivers')
 export class DriverEntity {
@@ -14,10 +14,6 @@ export class DriverEntity {
   @Column('text', { name: 'middle_name', nullable: true })
   middleName!: string | null;
 
-  @Index('drivers_current_phone', {
-    unique: true,
-    where: 'archived_at IS NULL',
-  })
   @Column('text')
   phone!: string;
 

@@ -11,6 +11,7 @@ import {
 } from '@nestjs/common';
 import type { Response } from 'express';
 
+import { PaginationQueryDto } from '../../infrastructure/http/list-query.dto';
 import { CreateRouteDto } from './dto/create-route.dto';
 import { ListRoutesQueryDto } from './dto/list-routes-query.dto';
 import { UpdateRouteDto } from './dto/update-route.dto';
@@ -28,6 +29,14 @@ export class RoutesController {
   @Get(':id')
   findById(@Param('id', new ParseUUIDPipe()) id: string) {
     return this.routes.findById(id);
+  }
+
+  @Get(':id/status-history')
+  history(
+    @Param('id', new ParseUUIDPipe()) id: string,
+    @Query() query: PaginationQueryDto,
+  ) {
+    return this.routes.history(id, query);
   }
 
   @Post()

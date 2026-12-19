@@ -10,13 +10,15 @@ erDiagram
     points ||--o{ routes : end_point
     trips ||--|{ trip_routes : contains
     routes ||--o| trip_routes : belongs_to_trip
+    routes ||--o{ route_status_history : records
+    trips ||--o{ trip_status_history : records
 
     drivers {
         uuid id PK
         text first_name
         text last_name
         text middle_name "nullable"
-        text phone "unique while current"
+        text phone
         timestamptz archived_at "nullable"
     }
     vehicles {
@@ -78,6 +80,24 @@ erDiagram
         uuid route_id FK, UK
         integer position "unique per Trip"
     }
+    route_status_history {
+        bigint id PK
+        uuid route_id FK
+        text from_status "nullable initial event"
+        text to_status
+        timestamptz occurred_at
+        text author
+        text comment "nullable"
+    }
+    trip_status_history {
+        bigint id PK
+        uuid trip_id FK
+        text from_status "nullable initial event"
+        text to_status
+        timestamptz occurred_at
+        text author
+        text comment "nullable"
+    }
 ```
 
 ## Database constraints
@@ -90,10 +110,13 @@ erDiagram
   overlap for the same Driver or Vehicle. The exclusion constraints use
   half-open `[starts_at, ends_at)` ranges and `btree_gist`.
 - Route and Trip statuses are constrained to the persisted status set.
+- Trip and Route status-history events reference their current entity and are
+  append-only; their occurred-at timestamps use `timestamptz`.
 - Point IDs are shared between `points` and their specialized table. Deferred
   constraints require exactly one specialization matching `points.type`.
 - Route endpoints reference `points.id`. Route acceptance times are minute
   precision; seconds must be zero.
-- Driver phone and Vehicle registration are unique among non-archived records.
+- Vehicle registration is unique among non-archived records; Driver phone numbers
+  may be shared.
 - Coordinate pairs are both null or both present, with latitude in [-90, 90]
   and longitude in [-180, 180].

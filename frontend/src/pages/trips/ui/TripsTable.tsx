@@ -31,7 +31,7 @@ const TripsTable = ({ trips }: TripsTableProps) => {
             'Маршрутов',
             'Водитель',
             'ТС',
-            'Время',
+            'Время (UTC)',
             'Статус',
             'Действия',
           ].map((label) => (

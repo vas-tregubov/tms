@@ -57,6 +57,13 @@ export const httpPage = <T>(
   page = 1,
   limit = 5,
 ) => ({ items, total, page, limit })
+export const tripHistory = [
+  {
+    status: 'assigned',
+    occurredAt: '2026-12-01T10:00:00Z',
+    author: 'System',
+  },
+]
 export const tripFixtureResponse = async (input: Request) => {
   const { pathname, searchParams } = new URL(input.url)
   const page = Number(searchParams.get('page') ?? 1),
@@ -67,6 +74,18 @@ export const tripFixtureResponse = async (input: Request) => {
     return Response.json(httpPage([tripResponse.vehicle], 1, page, limit))
   if (pathname === '/api/routes')
     return Response.json(httpPage(tripRoutes, 2, page, limit))
+  if (pathname.endsWith('/status-history')) {
+    const items = pathname.startsWith('/api/trips/')
+      ? tripHistory
+      : [
+          {
+            status: 'assigned',
+            occurredAt: '2026-12-01T10:00:00Z',
+            author: 'System',
+          },
+        ]
+    return Response.json(httpPage(items, items.length, page, limit))
+  }
   const route = tripRoutes.find(
     (route) => pathname === `/api/routes/${route.id}`,
   )

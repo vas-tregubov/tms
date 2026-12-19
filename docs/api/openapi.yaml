@@ -1,7 +1,7 @@
 openapi: 3.0.3
 info:
   title: TMS API
-  version: 0.3.0
+  version: 0.2.0
   description: Dispatcher TMS API.
 servers:
   - url: http://localhost:3000/api
@@ -1199,6 +1199,36 @@ paths:
           $ref: "#/components/responses/Conflict"
         "500":
           $ref: "#/components/responses/InternalServerError"
+  /routes/{id}/status-history:
+    parameters:
+      - $ref: "#/components/parameters/ResourceId"
+    get:
+      tags:
+        - Routes
+      summary: List Route status history
+      operationId: listRouteStatusHistory
+      description: >-
+        Recorded Route status changes, ordered by occurredAt ASC with stable tie order. No
+        history returns an empty page; an unknown Route returns 404. Initial Route creation
+        events are not recorded.
+      parameters:
+        - $ref: "#/components/parameters/Page"
+        - $ref: "#/components/parameters/Limit"
+      responses:
+        "200":
+          description: Recorded Route status history.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/RouteStatusHistoryListResponse"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "500":
+          $ref: "#/components/responses/InternalServerError"
   /routes/{id}/status:
     parameters:
       - $ref: "#/components/parameters/ResourceId"
@@ -1234,6 +1264,36 @@ paths:
           $ref: "#/components/responses/NotFound"
         "409":
           $ref: "#/components/responses/Conflict"
+        "500":
+          $ref: "#/components/responses/InternalServerError"
+  /trips/{id}/status-history:
+    parameters:
+      - $ref: "#/components/parameters/ResourceId"
+    get:
+      tags:
+        - Trips
+      summary: List Trip status history
+      operationId: listTripStatusHistory
+      description: >-
+        Recorded Trip status changes, ordered by occurredAt ASC with stable tie order. No
+        history returns an empty page; an unknown Trip returns 404. Trip creation records its
+        initial assigned status.
+      parameters:
+        - $ref: "#/components/parameters/Page"
+        - $ref: "#/components/parameters/Limit"
+      responses:
+        "200":
+          description: Recorded Trip status history.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/TripStatusHistoryListResponse"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "404":
+          $ref: "#/components/responses/NotFound"
         "500":
           $ref: "#/components/responses/InternalServerError"
   /trips/{id}/status:
@@ -1652,6 +1712,46 @@ components:
       properties:
         status:
           $ref: "#/components/schemas/RouteStatus"
+    RouteStatusHistoryItem:
+      type: object
+      additionalProperties: false
+      required: [status, occurredAt, author]
+      properties:
+        status:
+          $ref: "#/components/schemas/RouteStatus"
+        occurredAt:
+          type: string
+          format: date-time
+          readOnly: true
+          description: Event timestamp in UTC (Z).
+          example: "2026-12-10T12:30:00Z"
+        author:
+          type: string
+          readOnly: true
+          example: System
+        comment:
+          type: string
+          nullable: true
+    RouteStatusHistoryListResponse:
+      type: object
+      additionalProperties: false
+      required: [items, total, page, limit]
+      properties:
+        items:
+          type: array
+          items:
+            $ref: "#/components/schemas/RouteStatusHistoryItem"
+        total:
+          type: integer
+          minimum: 0
+        page:
+          type: integer
+          minimum: 1
+        limit:
+          type: integer
+          minimum: 1
+          maximum: 100
+
     # Trips
     TripStatus:
       type: string
@@ -1886,6 +1986,46 @@ components:
       properties:
         status:
           $ref: "#/components/schemas/TripStatus"
+    TripStatusHistoryItem:
+      type: object
+      additionalProperties: false
+      required: [status, occurredAt, author]
+      properties:
+        status:
+          $ref: "#/components/schemas/TripStatus"
+        occurredAt:
+          type: string
+          format: date-time
+          readOnly: true
+          description: Event timestamp in UTC (Z).
+          example: "2026-12-10T12:30:00Z"
+        author:
+          type: string
+          readOnly: true
+          example: System
+        comment:
+          type: string
+          nullable: true
+    TripStatusHistoryListResponse:
+      type: object
+      additionalProperties: false
+      required: [items, total, page, limit]
+      properties:
+        items:
+          type: array
+          items:
+            $ref: "#/components/schemas/TripStatusHistoryItem"
+        total:
+          type: integer
+          minimum: 0
+        page:
+          type: integer
+          minimum: 1
+        limit:
+          type: integer
+          minimum: 1
+          maximum: 100
+
     # Drivers
     CreateDriverRequest:
       type: object

@@ -4,7 +4,10 @@ import { Provider } from 'react-redux'
 import { MemoryRouter, Route, Routes, useLocation } from 'react-router'
 import { afterEach, beforeEach, expect, it, vi } from 'vitest'
 
-import { useGetRouteByIdQuery } from '@/entities/route'
+import {
+  useGetRouteByIdQuery,
+  useGetRouteTimelineQuery,
+} from '@/entities/route'
 
 import { baseApi } from '@/shared/api'
 
@@ -15,6 +18,7 @@ vi.mock('@/entities/route', async (importOriginal) => {
   return {
     ...actual,
     useGetRouteByIdQuery: vi.fn(actual.useGetRouteByIdQuery),
+    useGetRouteTimelineQuery: vi.fn(actual.useGetRouteTimelineQuery),
   }
 })
 
@@ -47,6 +51,9 @@ beforeEach(() => {
   store.dispatch(baseApi.util.resetApiState())
   vi.mocked(useGetRouteByIdQuery).mockImplementation(
     actual.useGetRouteByIdQuery,
+  )
+  vi.mocked(useGetRouteTimelineQuery).mockImplementation(
+    actual.useGetRouteTimelineQuery,
   )
 })
 afterEach(() => vi.clearAllMocks())
@@ -82,7 +89,7 @@ it('loads the selected technical ID and displays its business number and informa
   )
 })
 
-it('renders completed status read-only', async () => {
+it('renders completed status read-only and explicit mock timeline values', async () => {
   renderDetails('route-003')
   const heading = await screen.findByRole('heading', {
     name: 'Маршрут MR-000121',
@@ -95,6 +102,10 @@ it('renders completed status read-only', async () => {
   expect(
     status.getByText('Маршрут завершён. Изменение статуса недоступно.'),
   ).toBeTruthy()
+  // Explicit event fixture time; it is not Route.date or a planned start/end time.
+  expect(await status.findByText('31.10.2026 10:24')).toBeTruthy()
+  expect(status.getByText('01.11.2026 10:35')).toBeTruthy()
+  expect(status.getAllByText('Алексей Петров')).toHaveLength(4)
 })
 
 it('uses an honest fallback when the selected route has no comment', async () => {
@@ -106,6 +117,14 @@ it('uses an honest fallback when the selected route has no comment', async () =>
     ),
   ).toBeTruthy()
   const status = within(screen.getByRole('region', { name: 'Статус маршрута' }))
+  await status.findByText('01.11.2026 16:10')
+  const items = within(status.getByRole('list')).getAllByRole('listitem')
+  expect(items.map((item) => item.textContent)).toEqual([
+    'Создан01.11.2026 16:10Алексей Петров',
+    'Назначен',
+    'В пути',
+    'Завершён',
+  ])
 })
 
 it('shows not found for an unknown technical ID', async () => {
@@ -128,6 +147,35 @@ it('shows a generic query error and delegates retry to refetch', () => {
   expect(screen.getByText('Не удалось загрузить маршрут')).toBeTruthy()
   fireEvent.click(screen.getByRole('button', { name: 'Попробовать ещё раз' }))
   expect(refetch).toHaveBeenCalledTimes(1)
+})
+
+it('keeps Route information visible when only the timeline fails and retries that query', async () => {
+  const refetchTimeline = vi.fn()
+  vi.mocked(useGetRouteTimelineQuery).mockReturnValue({
+    currentData: undefined,
+    isLoading: false,
+    isFetching: false,
+    isError: true,
+    error: { status: 503, message: 'История недоступна' },
+    refetch: refetchTimeline,
+  } as ReturnType<typeof useGetRouteTimelineQuery>)
+  renderDetails()
+
+  await screen.findByRole('heading', { name: 'Маршрут MR-000123' })
+  const information = within(
+    screen.getByRole('region', { name: 'Общая информация' }),
+  )
+  expect(information.getByText('MR-000123')).toBeTruthy()
+  expect(information.getByText('РЦ Северный')).toBeTruthy()
+  const status = within(screen.getByRole('region', { name: 'Статус маршрута' }))
+  expect(status.getByRole('alert').textContent).toBe(
+    'Не удалось загрузить статусы маршрута.',
+  )
+  expect(screen.queryByText('Не удалось загрузить маршрут')).toBeNull()
+  fireEvent.click(
+    status.getByRole('button', { name: 'Повторить загрузку статусов' }),
+  )
+  expect(refetchTimeline).toHaveBeenCalledOnce()
 })
 
 it.each([

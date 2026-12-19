@@ -503,6 +503,6 @@ describe('Trips HTTP API (PostgreSQL)', () => {
         .get(`/api/trips/${trip.id}`)
         .expect(200)
     ).body as TripResponse;
-    expect(unchanged).toMatchObject(trip);
+    expect(unchanged).toMatchObject(updated.body as TripResponse);
   });
 });

@@ -2,6 +2,7 @@ import { randomUUID } from 'node:crypto';
 
 import type { INestApplication } from '@nestjs/common';
 import { Test } from '@nestjs/testing';
+import type { Request, Response } from 'express';
 import { DataSource } from 'typeorm';
 
 import { AppModule } from '../src/app.module';
@@ -17,6 +18,7 @@ import { EnsureStatusHistoryChecks1799020800000 } from '../src/infrastructure/da
 import { DistributionCentersRepository } from '../src/modules/distribution-centers/distribution-centers.repository';
 import { DriverEntity } from '../src/modules/drivers/driver.entity';
 import { RoutesRepository } from '../src/modules/routes/routes.repository';
+import { TripEntity } from '../src/modules/trips/trip.entity';
 import { VehicleEntity } from '../src/modules/vehicles/vehicle.entity';
 
 const start = async () => {
@@ -104,6 +106,35 @@ const start = async () => {
     app = module.createNestApplication();
     app.setGlobalPrefix('api');
     app.enableCors({ origin: 'http://127.0.0.1:4173' });
+    const smokeRoutes = app.getHttpAdapter().getInstance() as {
+      post: (
+        path: string,
+        handler: (
+          request: Request<{ id: string }>,
+          response: Response,
+        ) => Promise<void>,
+      ) => void;
+    };
+    smokeRoutes.post(
+      '/api/__smoke/trips/:id/start',
+      async (request, response) => {
+        const started = await source.transaction(async (manager) => {
+          const result = await manager
+            .getRepository(TripEntity)
+            .update(
+              { id: request.params.id, status: 'assigned' },
+              { status: 'intransit' },
+            );
+          if (!result.affected) return false;
+          await manager.query(
+            "INSERT INTO trip_status_history (trip_id, from_status, to_status, author) VALUES ($1, 'assigned', 'intransit', 'System')",
+            [request.params.id],
+          );
+          return true;
+        });
+        response.sendStatus(started ? 204 : 409);
+      },
+    );
     await app.listen(55441, '127.0.0.1');
     console.log('Trip smoke API ready on 127.0.0.1:55441');
   } catch (error) {

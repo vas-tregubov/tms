@@ -5,6 +5,7 @@ type TripResponse = {
   startsAt: string
   endsAt: string
   number: string
+  status: 'created' | 'assigned' | 'intransit' | 'completed'
   routes: RouteSummary[]
 }
 
@@ -98,6 +99,7 @@ test('persists multiday Trips, ordered Routes and comments through the real API 
   expect(trip.routes.map((route) => route.id)).toEqual(
     selected.map((route) => route.id),
   )
+  expect(trip.status).toBe('assigned')
   await page.reload()
   await expect(
     page.getByRole('heading', { name: `Рейс ${trip.number}`, exact: true }),
@@ -136,6 +138,21 @@ test('persists multiday Trips, ordered Routes and comments through the real API 
     page.getByText('22:00–12.12.2026 06:00', { exact: true }),
   ).toBeVisible()
 
+  const reorder = [...selected].reverse()
+  const editableTrip = (await (
+    await request.get(`${api}/trips/${id}`)
+  ).json()) as TripResponse
+  expect(editableTrip.status).toBe('assigned')
+  const reordered = await request.patch(`${api}/trips/${id}`, {
+    data: { routeIds: reorder.map((route) => route.id) },
+  })
+  expect(reordered.status()).toBe(200)
+  const reorderedTrip = (await reordered.json()) as TripResponse
+  expect(reorderedTrip.status).toBe('assigned')
+  expect(reorderedTrip.routes.map((route) => route.id)).toEqual(
+    reorder.map((route) => route.id),
+  )
+
   const body = {
     startsAt: trip.startsAt,
     endsAt: trip.endsAt,
@@ -152,10 +169,24 @@ test('persists multiday Trips, ordered Routes and comments through the real API 
   })
   expect(overlap.status()).toBe(409)
   expect((await overlap.json()).code).toBe('DRIVER_BUSY')
+  const start = await request.post(`${api}/__smoke/trips/${id}/start`)
+  expect(start.status()).toBe(204)
+  const inTransit = (await (
+    await request.get(`${api}/trips/${id}`)
+  ).json()) as TripResponse
+  expect(inTransit.status).toBe('intransit')
   const forbidden = await request.patch(`${api}/trips/${id}`, {
     data: { routeIds: [free.id] },
   })
   expect(forbidden.status()).toBe(409)
+  expect((await forbidden.json()).code).toBe('TRIP_STARTED')
+  const afterForbiddenPatch = (await (
+    await request.get(`${api}/trips/${id}`)
+  ).json()) as TripResponse
+  expect(afterForbiddenPatch.status).toBe('intransit')
+  expect(afterForbiddenPatch.routes.map((route) => route.id)).toEqual(
+    reorder.map((route) => route.id),
+  )
 
   await page.getByRole('link', { name: trip.number, exact: true }).click()
   await page

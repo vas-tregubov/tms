@@ -21,6 +21,51 @@ Commits, pushes, merges, and branch deletion are performed manually by a develop
 Agents provide proposed commit messages and exact Git commands instead.
 Husky and lint-staged remain part of the manual commit workflow.
 
+### Coding-agent permissions
+
+Trusted project settings live in `.codex/config.toml`, `.codex/rules/project.rules`
+and `.claude/settings.json`. Common security and approval rules remain in
+`.ai/instructions.md`; `AGENTS.md` and `CLAUDE.md` are adapters.
+
+- **Codex:** restart in the trusted repository to load project settings and rules.
+  Workspace sandboxing stays enabled, with network escalation reviewed manually
+  (`approvals_reviewer = "user"`). **Approve for me** is recommended for routine
+  scoped work when automatic review is acceptable; it does not guarantee human
+  approval. Keep manual review for sensitive operations listed in the canonical
+  instructions. Do not select Full Access. Project files cannot enforce a
+  per-operation human reviewer while automatic review is enabled.
+- **Claude Code:** trust this repository, use `acceptEdits` with sandboxing and
+  regular permissions, and inspect effective rules with `/permissions` and
+  `/sandbox`. Exact check/build/dev commands are allowed; dependency commands,
+  raw SQL, migrations and deletion commands require review. Protected instruction,
+  CI, hook and package files require confirmation in file tools and cannot be
+  written through the sandboxed shell. Bypass mode and unsandboxed command retries
+  are disabled. No project MCP server is automatically approved. Use a current
+  Claude Code release (at least v2.1.314 for the outside-directory write block);
+  select `acceptEdits` explicitly in the VS Code extension if necessary. Security
+  settings themselves must be edited manually when the write block is active.
+
+Git mutation and PR creation/merge rules block their listed command forms.
+Prefixes are not a security boundary: alternate paths, options, aliases, arbitrary
+scripts and other tools can evade command matching. Codex rules do not provide
+path-specific edit approval; Claude file prompts do not classify bulk deletion.
+Codex workspace sandboxing restricts writes, not all reads outside the project.
+These cases still require the canonical approval procedure. Project settings are
+defaults, not administrator-managed policy; inspect inherited user/managed rules
+and do not add broad executable allows or additional working directories.
+
+Test scripts retain their existing `tms_test` guards. Shell permissions and
+localhost access cannot restrict PostgreSQL database identity or role privileges.
+Verify isolation before writes; approve only the required localhost/network
+access for tests, development and GitHub reads. Never approve working-database
+migrations merely because an E2E command was approved. Sandbox support is required;
+if a check is blocked, review the narrow access request instead of disabling it.
+
+Configuration formats: [Codex configuration](https://developers.openai.com/codex/config-reference/)
+and [command rules](https://developers.openai.com/codex/rules/);
+[Claude permissions](https://code.claude.com/docs/en/permissions)
+and [settings](https://code.claude.com/docs/en/settings-reference).
+
 ## Project setup
 
 From the repository root, install dependencies and configure Git hooks:

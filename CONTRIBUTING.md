@@ -36,8 +36,11 @@ and `.claude/settings.json`. Common security and approval rules remain in
   per-operation human reviewer while automatic review is enabled.
 - **Claude Code:** trust this repository, use `acceptEdits` with sandboxing and
   regular permissions, and inspect effective rules with `/permissions` and
-  `/sandbox`. Exact check/build/dev commands are allowed; dependency commands,
-  raw SQL, migrations and deletion commands require review. Protected instruction,
+  `/sandbox`. Listed check/build commands and test smoke servers are allowed. Developers
+  start the working backend with tms_dev. Agents use isolated tms_test resources
+  with explicit test parameters. Developers change dependencies and manifests;
+  agents may run npm ci after confirmation. Raw SQL, migrations and deletion
+  commands require review. Protected instruction,
   CI, hook and package files require confirmation in file tools and cannot be
   written through the sandboxed shell. Bypass mode and unsandboxed command retries
   are disabled. No project MCP server is automatically approved. Use a current
@@ -68,7 +71,7 @@ and [settings](https://code.claude.com/docs/en/settings-reference).
 
 ## Project setup
 
-From the repository root, install dependencies and configure Git hooks:
+The developer installs dependencies and configures Git hooks from the repository root:
 
 ```bash
 npm run setup

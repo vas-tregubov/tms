@@ -106,6 +106,9 @@ does not enforce every possible invocation or replace the sandbox.
 - Obtain explicit developer approval before changing CI/Husky/security mechanisms,
   migrating a working database, bulk deleting files or accessing paths outside
   the project.
+- Developers start the working backend with tms_dev. Agents use isolated
+  tms_test tests and the existing smoke server with explicit test parameters,
+  without reading working .env files.
 - Backend development servers bind to 127.0.0.1. Binding to another interface
   requires explicit developer approval.
 - Run database tests and smoke checks only against verified isolated `tms_test`

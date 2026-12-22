@@ -14,14 +14,17 @@ erDiagram
     trips ||--o{ trip_status_history : records
 
     drivers {
+        text code UK
         uuid id PK
         text first_name
         text last_name
         text middle_name "nullable"
         text phone
         timestamptz archived_at "nullable"
+        text status
     }
     vehicles {
+        text code UK
         uuid id PK
         text registration_number "unique while current"
         text type
@@ -35,16 +38,21 @@ erDiagram
         text type
     }
     distribution_centers {
+        text code UK
         uuid id PK, FK "points.id"
         text name
+        text city "NOT NULL"
         text address
         double_precision latitude "nullable pair"
         double_precision longitude "nullable pair"
         timestamptz archived_at "nullable"
+        text status
     }
     logistics_points {
+        text code UK
         uuid id PK, FK "points.id"
         text name
+        text city "NOT NULL"
         text address
         double_precision latitude "nullable pair"
         double_precision longitude "nullable pair"
@@ -120,3 +128,12 @@ erDiagram
   may be shared.
 - Coordinate pairs are both null or both present, with latitude in [-90, 90]
   and longitude in [-180, 180].
+
+## Directory constraints
+
+- Each table generates `code` from its own non-cycling sequence. The column is
+  `NOT NULL` and unique across all rows, including archived records.
+- `status` is `NOT NULL` with no default. A CHECK permits only `available` and
+  `unavailable`.
+- Applying or reverting the directory migration requires all four tables to be
+  empty, including archived records.

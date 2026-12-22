@@ -4,6 +4,7 @@ import { DataSource } from 'typeorm';
 
 import { createDatabaseOptions } from '../src/infrastructure/database/database.config';
 import { CreateRoutePersistence1795824000000 } from '../src/infrastructure/database/migrations/1795824000000-CreateRoutePersistence';
+import { CreateTripDirectories1796860800000 } from '../src/infrastructure/database/migrations/1796860800000-CreateTripDirectories';
 import { DistributionCenterEntity } from '../src/modules/distribution-centers/distribution-center.entity';
 import { DistributionCentersRepository } from '../src/modules/distribution-centers/distribution-centers.repository';
 import { LogisticsPointEntity } from '../src/modules/logistics-points/logistics-point.entity';
@@ -11,6 +12,7 @@ import { LogisticsPointsRepository } from '../src/modules/logistics-points/logis
 import { PointEntity } from '../src/modules/points/point.entity';
 import { RouteEntity } from '../src/modules/routes/route.entity';
 import { UnifyRoutePoints1796428800000 } from '../src/infrastructure/database/migrations/1796428800000-UnifyRoutePoints';
+import { UpdateDirectoryModel1799107200000 } from '../src/infrastructure/database/migrations/1799107200000-UpdateDirectoryModel';
 import {
   type CreateRouteInput,
   PointTypeMismatchError,
@@ -40,14 +42,15 @@ describe('Route persistence (PostgreSQL)', () => {
       migrations: [
         CreateRoutePersistence1795824000000,
         UnifyRoutePoints1796428800000,
+        CreateTripDirectories1796860800000,
+        UpdateDirectoryModel1799107200000,
       ],
     });
     await source.initialize();
     await source.query(`CREATE SCHEMA "${schema}"`);
     await source.runMigrations();
     expect(await source.showMigrations()).toBe(false);
-    await source.undoLastMigration();
-    await source.undoLastMigration();
+    for (let index = 0; index < 4; index++) await source.undoLastMigration();
     const runner = source.createQueryRunner();
     try {
       expect(await runner.hasTable(`${schema}.routes`)).toBe(false);
@@ -73,14 +76,17 @@ describe('Route persistence (PostgreSQL)', () => {
       `TRUNCATE "${schema}".routes, "${schema}".distribution_centers, "${schema}".logistics_points, "${schema}".points`,
     );
     center = await new DistributionCentersRepository(source).create({
+      city: 'Test city',
+      status: 'available',
       name: 'Alpha Depot',
       address: 'Depot address',
     });
     point = await new LogisticsPointsRepository(source).create({
+      city: 'Test city',
       name: 'Beta Point',
       address: 'Point address',
       schedule: 'Daily',
-      status: 'active',
+      status: 'available',
     });
   });
 
@@ -479,10 +485,11 @@ describe('Route persistence (PostgreSQL)', () => {
       latitude: 55.75,
       longitude: 37.61,
       schedule: 'Daily',
-      status: 'active',
+      status: 'available',
     });
     await expect(
       new LogisticsPointsRepository(source).create({
+        city: 'Test city',
         name: 'No status',
         address: 'Address',
         schedule: '',
@@ -550,25 +557,29 @@ describe('Route persistence (PostgreSQL)', () => {
           .getRepository(PointEntity)
           .insert({ id, type: 'distribution-center' });
         await manager.getRepository(LogisticsPointEntity).insert({
+          city: 'Test city',
           id,
           name: 'Wrong category',
           address: 'Address',
           schedule: '',
-          status: 'active',
+          status: 'available',
         });
       }),
     ).rejects.toMatchObject({ driverError: { code: '23514' } });
     await expect(
       source.getRepository(LogisticsPointEntity).save({
+        city: 'Test city',
         id: center.id,
         name: 'Second specialization',
         address: 'Address',
         schedule: '',
-        status: 'active',
+        status: 'available',
       }),
     ).rejects.toMatchObject({ driverError: { code: '23514' } });
     await expect(
       source.getRepository(DistributionCenterEntity).insert({
+        city: 'Test city',
+        status: 'available',
         id: randomUUID(),
         name: 'Orphan',
         address: 'Address',
@@ -595,16 +606,19 @@ describe('Route persistence (PostgreSQL)', () => {
     const count = await source.getRepository(PointEntity).count();
     await expect(
       new DistributionCentersRepository(source).create({
+        city: 'Test city',
+        status: 'available',
         name: '',
         address: 'Address',
       }),
     ).rejects.toMatchObject({ driverError: { code: '23514' } });
     await expect(
       new LogisticsPointsRepository(source).create({
+        city: 'Test city',
         name: 'Point',
         address: 'Address',
         schedule: '',
-        status: 'active',
+        status: 'available',
         latitude: 1,
       }),
     ).rejects.toMatchObject({ driverError: { code: '23514' } });

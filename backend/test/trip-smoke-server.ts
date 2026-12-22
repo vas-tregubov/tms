@@ -23,6 +23,8 @@ import { TripEntity } from '../src/modules/trips/trip.entity';
 import { VehicleEntity } from '../src/modules/vehicles/vehicle.entity';
 
 const start = async () => {
+  if (process.env.DB_NAME !== 'tms_test')
+    throw new Error('Trip smoke server requires DB_NAME=tms_test');
   const options = createDatabaseOptions();
   if (options.type !== 'postgres' || options.database !== 'tms_test')
     throw new Error('Trip smoke server requires DB_NAME=tms_test');

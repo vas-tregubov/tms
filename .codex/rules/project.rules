@@ -1,0 +1,20 @@
+# Prefix rules are not a complete security boundary. No sandbox-escape allows.
+prefix_rule(
+    pattern = ["git", ["commit", "push", "merge", "rebase", "reset", "clean", "restore", "checkout", "switch", "add", "apply", "am", "cherry-pick", "revert", "stash", "pull", "fetch", "update-ref", "symbolic-ref", "filter-branch", "filter-repo", "reflog", "gc", "prune", "worktree", "tag", "config"]],
+    decision = "forbidden",
+    justification = "Agents use Git read-only; provide commands for the developer instead.",
+)
+prefix_rule(pattern = ["git", "branch", ["-d", "-D", "--delete", "-m", "-M", "--move", "-c", "-C", "--copy"]], decision = "forbidden")
+prefix_rule(pattern = ["git", "branch", "-r", ["-d", "-D", "--delete"]], decision = "forbidden")
+prefix_rule(pattern = ["gh", "pr", ["create", "merge", "close", "reopen", "edit", "review", "comment", "ready"]], decision = "forbidden")
+# Global options can change command interpretation; require review.
+prefix_rule(pattern = ["git", ["-c", "-C", "--git-dir", "--work-tree"]], decision = "prompt")
+prefix_rule(pattern = ["gh", "api"], decision = "prompt")
+prefix_rule(pattern = ["npm", ["install", "i", "ci", "uninstall", "remove", "update", "upgrade", "audit", "exec"]], decision = "prompt")
+prefix_rule(pattern = ["npm", "--prefix", ["frontend", "backend"], ["install", "i", "ci", "uninstall", "remove", "update", "upgrade", "audit", "exec"]], decision = "prompt")
+prefix_rule(pattern = ["npm", "run", ["setup", "prepare", "migration:run", "migration:revert"]], decision = "prompt")
+prefix_rule(pattern = ["npm", "--prefix", "backend", "run", ["migration:run", "migration:revert"]], decision = "prompt")
+prefix_rule(pattern = ["npx"], decision = "prompt")
+prefix_rule(pattern = ["psql"], decision = "prompt")
+prefix_rule(pattern = ["rm"], decision = "prompt")
+prefix_rule(pattern = ["codex", ["mcp", "features"]], decision = "prompt")

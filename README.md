@@ -53,7 +53,11 @@ Frontend development defaults to `/api` with Vite's port-3000 proxy. Configure
 `frontend/.env.local` from `.env.example` for a different API origin. The operator
 must populate real Driver/Vehicle records; application startup creates no demo data.
 
-Run the frontend and backend in separate terminals:
+The developer runs the frontend and working backend in separate terminals.
+Backend HTTP defaults to 127.0.0.1 in all launch modes; HOST explicitly overrides
+the address and requires developer approval. Agents run tests and the existing
+smoke server against isolated tms_test resources using explicit DB_* parameters,
+without reading backend/.env.
 
 ```bash
 npm --prefix frontend run dev

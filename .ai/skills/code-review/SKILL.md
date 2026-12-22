@@ -50,6 +50,16 @@ All repository paths are relative to the repository root.
 - Scope: task/issue alignment, unrelated changes, and scope creep.
 - Correctness: edge cases, regressions, backward compatibility, public APIs,
   error handling, validation, and affected shared consumers.
+- Concurrency, where operations share mutable state: check transaction boundaries,
+  database constraints, and existing locking or version checks against races and
+  lost updates. Require a supported scenario showing how a race can occur and,
+  where applicable, a relevant regression test for findings; do not prescribe
+  locks where existing protections suffice.
+- Repeated or interrupted operations: check duplicate side effects and ambiguous
+  outcomes after timeouts. Assess retry safety and idempotency where repetition
+  is possible. For existing event flows, verify behavior against the documented
+  loss, duplication and ordering guarantees; do not introduce retries or delivery
+  infrastructure without a demonstrated need.
 - Architecture: responsibility boundaries, dependency direction, public APIs and
   reuse under the project's documented architecture.
 - Readability: unclear names, duplicated logic, mixed responsibilities and

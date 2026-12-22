@@ -12,6 +12,8 @@ import { RemoveDriverPhoneUniqueness1798848000000 } from '../src/infrastructure/
 import { CreateStatusHistory1798934400000 } from '../src/infrastructure/database/migrations/1798934400000-CreateStatusHistory';
 import { EnsureStatusHistoryChecks1799020800000 } from '../src/infrastructure/database/migrations/1799020800000-EnsureStatusHistoryChecks';
 import { UpdateDirectoryModel1799107200000 } from '../src/infrastructure/database/migrations/1799107200000-UpdateDirectoryModel';
+import { DistributionCentersRepository } from '../src/modules/distribution-centers/distribution-centers.repository';
+import { LogisticsPointsRepository } from '../src/modules/logistics-points/logistics-points.repository';
 import { DriverEntity } from '../src/modules/drivers/driver.entity';
 import { DriversRepository } from '../src/modules/drivers/drivers.repository';
 import { VehiclesRepository } from '../src/modules/vehicles/vehicles.repository';
@@ -294,6 +296,40 @@ describe('Directory model (isolated PostgreSQL schemas)', () => {
     ).toBe(1);
   });
 
+  it('normalizes cities through repositories while leaving SQL text validation to the backend', async () => {
+    const source = await connect(true);
+    for (const repository of [
+      new DistributionCentersRepository(source),
+      new LogisticsPointsRepository(source),
+    ]) {
+      const point = await repository.create({
+        name: 'Point',
+        city: ' \tSão  Paulo\n ',
+        address: 'Address',
+        schedule: 'Daily',
+        status: 'available',
+      });
+      expect(point.city).toBe('São  Paulo');
+      expect(point.code).toMatch(/^(РЦ|ЛТ)-[0-9]{4,}$/);
+    }
+    const constraints = await source.query<{ conname: string }[]>(
+      `SELECT conname FROM pg_constraint WHERE connamespace=current_schema()::regnamespace
+       AND conname IN ('distribution_centers_city_nonblank','logistics_points_city_nonblank')`,
+    );
+    expect(constraints).toEqual([]);
+    for (const table of ['distribution_centers', 'logistics_points']) {
+      await source.query(`UPDATE ${table} SET city=$1`, [' \t\n ']);
+      expect(
+        await source.query<{ city: string }[]>(`SELECT city FROM ${table}`),
+      ).toEqual([{ city: ' \t\n ' }]);
+      await expect(
+        source.query(`UPDATE ${table} SET city=NULL`),
+      ).rejects.toMatchObject({
+        driverError: { code: '23502' },
+      });
+    }
+  });
+
   it('rejects missing/null/unsupported statuses for all directories and requires point cities', async () => {
     const source = await connect(true);
     for (const [table, fields, values] of [
@@ -324,7 +360,6 @@ describe('Directory model (isolated PostgreSQL schemas)', () => {
     ]) {
       for (const [city, status, error] of [
         [null, 'available', '23502'],
-        ['   ', 'available', '23514'],
         ['City', null, '23502'],
         ['City', 'active', '23514'],
       ]) {

@@ -15,17 +15,6 @@ tags:
   - name: Auth
 security:
   - bearerAuth: []
-x-open-decisions:
-  - Route acceptance-window timezone and overnight interpretation remain open. Trip timestamps and date filters use UTC; the frontend sends RFC 3339 UTC timestamps (Z). Adjacent intervals are permitted ([start,end)).
-  - Manual status transition matrices, same-status requests and status propagation.
-  - Exceptional Trip changes after execution begins and completed-document retention.
-  - Route release/reassignment and deletion policies beyond conservative conflicts.
-  - Driver/Vehicle eligibility by directory status and compatibility of Route dates/windows with a Trip. All non-deleted Trips reserve their Driver and Vehicle interval, including completed Trips.
-  - Vehicle and Logistics Point initial/status-update policies; no exhaustive enums exist.
-  - Capacity bounds/volume scale, phone/registration normalization and directory status policies.
-  - Dispatcher login identifier, JWT lifetimes, refresh transport/rotation and logout guarantees.
-  - Point IDs are global points.id values; type identifies the category. PointReference retains {type,id}. Existing mock commands still require an HTTP adapter.
-  - Lost-update policy for concurrent general PATCH operations; no version/ETag guarantee is invented.
 paths:
   /routes:
     get:
@@ -52,7 +41,7 @@ paths:
                 items:
                   - id: 33333333-3333-4333-8333-333333333333
                     number: MR-000123
-                    date: 2026-11-12
+                    date: "2026-11-12"
                     startPoint:
                       type: distribution-center
                       id: 11111111-1111-4111-8111-111111111111
@@ -61,8 +50,8 @@ paths:
                       type: logistics-point
                       id: 22222222-2222-4222-8222-222222222222
                       name: Example Logistics Point
-                    startTime: 09:30
-                    endTime: 11:00
+                    startTime: "09:30"
+                    endTime: "11:00"
                     status: created
                 total: 1
                 page: 1
@@ -87,15 +76,15 @@ paths:
             schema:
               $ref: "#/components/schemas/CreateRouteRequest"
             example:
-              date: 2026-11-12
+              date: "2026-11-12"
               startPoint:
                 type: distribution-center
                 id: 11111111-1111-4111-8111-111111111111
               endPoint:
                 type: logistics-point
                 id: 22222222-2222-4222-8222-222222222222
-              startTime: 09:30
-              endTime: 11:00
+              startTime: "09:30"
+              endTime: "11:00"
               comment: Use the north unloading gate.
       responses:
         "201":
@@ -107,7 +96,7 @@ paths:
               example:
                 id: 33333333-3333-4333-8333-333333333333
                 number: MR-000123
-                date: 2026-11-12
+                date: "2026-11-12"
                 startPoint:
                   type: distribution-center
                   id: 11111111-1111-4111-8111-111111111111
@@ -116,8 +105,8 @@ paths:
                   type: logistics-point
                   id: 22222222-2222-4222-8222-222222222222
                   name: Example Logistics Point
-                startTime: 09:30
-                endTime: 11:00
+                startTime: "09:30"
+                endTime: "11:00"
                 status: created
                 comment: Use the north unloading gate.
           headers:
@@ -153,7 +142,7 @@ paths:
               example:
                 id: 33333333-3333-4333-8333-333333333333
                 number: MR-000123
-                date: 2026-11-12
+                date: "2026-11-12"
                 startPoint:
                   type: distribution-center
                   id: 11111111-1111-4111-8111-111111111111
@@ -162,8 +151,8 @@ paths:
                   type: logistics-point
                   id: 22222222-2222-4222-8222-222222222222
                   name: Example Logistics Point
-                startTime: 09:30
-                endTime: 11:00
+                startTime: "09:30"
+                endTime: "11:00"
                 status: created
                 comment: Use the north unloading gate.
         "400":
@@ -252,8 +241,8 @@ paths:
                 items:
                   - id: 44444444-4444-4444-8444-444444444444
                     number: TR-000125
-                    startsAt: 2026-11-12T08:00:00Z
-                    endsAt: 2026-11-12T18:00:00Z
+                    startsAt: "2026-11-12T08:00:00Z"
+                    endsAt: "2026-11-12T18:00:00Z"
                     routeCount: 2
                     driver:
                       id: 66666666-6666-4666-8666-666666666666
@@ -287,8 +276,8 @@ paths:
             schema:
               $ref: "#/components/schemas/CreateTripRequest"
             example:
-              startsAt: 2026-11-12T08:00:00Z
-              endsAt: 2026-11-12T18:00:00Z
+              startsAt: "2026-11-12T08:00:00Z"
+              endsAt: "2026-11-12T18:00:00Z"
               routeIds:
                 - 33333333-3333-4333-8333-333333333333
                 - 55555555-5555-4555-8555-555555555555
@@ -305,12 +294,12 @@ paths:
               example:
                 id: 44444444-4444-4444-8444-444444444444
                 number: TR-000125
-                startsAt: 2026-11-12T08:00:00Z
-                endsAt: 2026-11-12T18:00:00Z
+                startsAt: "2026-11-12T08:00:00Z"
+                endsAt: "2026-11-12T18:00:00Z"
                 routes:
                   - id: 33333333-3333-4333-8333-333333333333
                     number: MR-000123
-                    date: 2026-11-12
+                    date: "2026-11-12"
                     startPoint:
                       type: distribution-center
                       id: 11111111-1111-4111-8111-111111111111
@@ -319,12 +308,12 @@ paths:
                       type: logistics-point
                       id: 22222222-2222-4222-8222-222222222222
                       name: Example Logistics Point
-                    startTime: 09:30
-                    endTime: 11:00
+                    startTime: "09:30"
+                    endTime: "11:00"
                     status: assigned
                   - id: 55555555-5555-4555-8555-555555555555
                     number: MR-000124
-                    date: 2026-11-12
+                    date: "2026-11-12"
                     startPoint:
                       type: distribution-center
                       id: 11111111-1111-4111-8111-111111111111
@@ -333,8 +322,8 @@ paths:
                       type: logistics-point
                       id: 22222222-2222-4222-8222-222222222222
                       name: Example Logistics Point
-                    startTime: 09:30
-                    endTime: 11:00
+                    startTime: "09:30"
+                    endTime: "11:00"
                     status: assigned
                 driver:
                   id: 66666666-6666-4666-8666-666666666666
@@ -389,12 +378,12 @@ paths:
               example:
                 id: 44444444-4444-4444-8444-444444444444
                 number: TR-000125
-                startsAt: 2026-11-12T08:00:00Z
-                endsAt: 2026-11-12T18:00:00Z
+                startsAt: "2026-11-12T08:00:00Z"
+                endsAt: "2026-11-12T18:00:00Z"
                 routes:
                   - id: 33333333-3333-4333-8333-333333333333
                     number: MR-000123
-                    date: 2026-11-12
+                    date: "2026-11-12"
                     startPoint:
                       type: distribution-center
                       id: 11111111-1111-4111-8111-111111111111
@@ -403,12 +392,12 @@ paths:
                       type: logistics-point
                       id: 22222222-2222-4222-8222-222222222222
                       name: Example Logistics Point
-                    startTime: 09:30
-                    endTime: 11:00
+                    startTime: "09:30"
+                    endTime: "11:00"
                     status: assigned
                   - id: 55555555-5555-4555-8555-555555555555
                     number: MR-000124
-                    date: 2026-11-12
+                    date: "2026-11-12"
                     startPoint:
                       type: distribution-center
                       id: 11111111-1111-4111-8111-111111111111
@@ -417,8 +406,8 @@ paths:
                       type: logistics-point
                       id: 22222222-2222-4222-8222-222222222222
                       name: Example Logistics Point
-                    startTime: 09:30
-                    endTime: 11:00
+                    startTime: "09:30"
+                    endTime: "11:00"
                     status: assigned
                 driver:
                   id: 66666666-6666-4666-8666-666666666666
@@ -460,8 +449,8 @@ paths:
             schema:
               $ref: "#/components/schemas/UpdateTripRequest"
             example:
-              startsAt: 2026-12-15T05:00:00Z
-              endsAt: 2026-12-15T13:00:00Z
+              startsAt: "2026-12-15T05:00:00Z"
+              endsAt: "2026-12-15T13:00:00Z"
       responses:
         "200":
           description: Trip after the update.
@@ -544,7 +533,7 @@ paths:
       summary: Create a Driver
       operationId: createDriver
       description: >-
-        Server-generated IDs; directory data is not inferred from Routes/Trips. Unknown references: 400.
+        The server generates the ID and public code. Unknown references: 400.
       requestBody:
         required: true
         content:
@@ -713,7 +702,7 @@ paths:
       summary: Create a Vehicle
       operationId: createVehicle
       description: >-
-        Server-generated IDs; directory data is not inferred from Routes/Trips. Unknown references: 400. Status is explicitly selected by the dispatcher; no default.
+        The server generates the ID and public code. Unknown references: 400.
       requestBody:
         required: true
         content:
@@ -882,7 +871,7 @@ paths:
       summary: Create a Distribution Center
       operationId: createDistributionCenter
       description: >-
-        Server-generated IDs; directory data is not inferred from Routes/Trips. Unknown references: 400.
+        The server generates the ID and public code. Unknown references: 400.
       requestBody:
         required: true
         content:
@@ -1055,7 +1044,7 @@ paths:
       summary: Create a Logistics Point
       operationId: createLogisticsPoint
       description: >-
-        Server-generated IDs; directory data is not inferred from Routes/Trips. Unknown references: 400. Status is explicitly selected by the dispatcher; no default.
+        The server generates the ID and public code. Unknown references: 400.
       requestBody:
         required: true
         content:
@@ -1985,7 +1974,7 @@ components:
       type: string
       enum: [available, unavailable]
       description: >-
-        Dispatcher-selected availability, required on creation with no default and editable via PATCH. Unavailable records remain visible. Booking, assignment and availability-change effects are separate policies; existing resource-overlap checks are unchanged.
+        Required on creation with no default. PATCH can change availability. Lists include unavailable records.
 
     # Drivers
     CreateDriverRequest:
@@ -2012,7 +2001,6 @@ components:
         phone:
           type: string
           minLength: 1
-          description: Canonicalization and current-directory uniqueness input policy remain pending.
     UpdateDriverRequest:
       type: object
       description: PATCH omission retains; null is allowed only where nullable.
@@ -2033,7 +2021,6 @@ components:
         phone:
           type: string
           minLength: 1
-          description: Canonicalization and current-directory uniqueness input policy remain pending.
       minProperties: 1
     DriverSummary:
       type: object
@@ -2076,7 +2063,7 @@ components:
           readOnly: true
           pattern: "^В-[0-9]{4,}$"
           example: В-0001
-          description: Server-generated immutable public code; independent from UUID.
+          description: Immutable public code.
         status:
           $ref: "#/components/schemas/DirectoryStatus"
         id:
@@ -2097,7 +2084,6 @@ components:
         phone:
           type: string
           minLength: 1
-          description: Canonicalization and current-directory uniqueness input policy remain pending.
     DriverListResponse:
       type: object
       additionalProperties: false
@@ -2138,18 +2124,16 @@ components:
           $ref: "#/components/schemas/DirectoryStatus"
         registrationNumber:
           type: string
-          description: Normalization and uniqueness rules remain pending.
           minLength: 1
         type:
           type: string
           minLength: 1
         maxWeightKg:
           type: integer
-          description: Kilograms; bounds remain pending.
+          description: Kilograms.
         maxVolumeM3:
           type: number
-          description: Cubic metres; bounds and scale remain pending.
-      description: Status is required and explicitly selected by the dispatcher; no default.
+          description: Cubic metres.
     UpdateVehicleRequest:
       type: object
       description: >-
@@ -2158,17 +2142,16 @@ components:
       properties:
         registrationNumber:
           type: string
-          description: Normalization and uniqueness rules remain pending.
           minLength: 1
         type:
           type: string
           minLength: 1
         maxWeightKg:
           type: integer
-          description: Kilograms; bounds remain pending.
+          description: Kilograms.
         maxVolumeM3:
           type: number
-          description: Cubic metres; bounds and scale remain pending.
+          description: Cubic metres.
         status:
           $ref: "#/components/schemas/DirectoryStatus"
       minProperties: 1
@@ -2203,7 +2186,7 @@ components:
           readOnly: true
           pattern: "^ТС-[0-9]{4,}$"
           example: ТС-0001
-          description: Server-generated immutable public code; independent from UUID.
+          description: Immutable public code.
         id:
           type: string
           minLength: 1
@@ -2211,17 +2194,16 @@ components:
           example: 77777777-7777-4777-8777-777777777777
         registrationNumber:
           type: string
-          description: Normalization and uniqueness rules remain pending.
           minLength: 1
         type:
           type: string
           minLength: 1
         maxWeightKg:
           type: integer
-          description: Kilograms; bounds remain pending.
+          description: Kilograms.
         maxVolumeM3:
           type: number
-          description: Cubic metres; bounds and scale remain pending.
+          description: Cubic metres.
         status:
           $ref: "#/components/schemas/DirectoryStatus"
     VehicleListResponse:
@@ -2263,7 +2245,6 @@ components:
           type: string
           minLength: 1
           pattern: "\\S"
-          description: City as nonblank free text; no city directory or address inference.
         status:
           $ref: "#/components/schemas/DirectoryStatus"
         name:
@@ -2314,7 +2295,6 @@ components:
           type: string
           minLength: 1
           pattern: "\\S"
-          description: City as nonblank free text; no city directory or address inference.
         status:
           $ref: "#/components/schemas/DirectoryStatus"
         name:
@@ -2375,12 +2355,11 @@ components:
           readOnly: true
           pattern: "^РЦ-[0-9]{4,}$"
           example: РЦ-0001
-          description: Server-generated immutable public code; independent from UUID.
+          description: Immutable public code.
         city:
           type: string
           minLength: 1
           pattern: "\\S"
-          description: City as nonblank free text; no city directory or address inference.
         status:
           $ref: "#/components/schemas/DirectoryStatus"
         id:
@@ -2463,7 +2442,6 @@ components:
           type: string
           minLength: 1
           pattern: "\\S"
-          description: City as nonblank free text; no city directory or address inference.
         status:
           $ref: "#/components/schemas/DirectoryStatus"
         name:
@@ -2487,7 +2465,6 @@ components:
           minimum: -180
           maximum: 180
           description: Paired with latitude; a null pair clears coordinates.
-      description: Status is required and explicitly selected by the dispatcher; no default.
       oneOf:
         - required: [latitude, longitude]
           properties:
@@ -2519,7 +2496,6 @@ components:
           type: string
           minLength: 1
           pattern: "\\S"
-          description: City as nonblank free text; no city directory or address inference.
         name:
           type: string
           minLength: 1
@@ -2584,12 +2560,11 @@ components:
           readOnly: true
           pattern: "^ЛТ-[0-9]{4,}$"
           example: ЛТ-0001
-          description: Server-generated immutable public code; independent from UUID.
+          description: Immutable public code.
         city:
           type: string
           minLength: 1
           pattern: "\\S"
-          description: City as nonblank free text; no city directory or address inference.
         id:
           type: string
           minLength: 1

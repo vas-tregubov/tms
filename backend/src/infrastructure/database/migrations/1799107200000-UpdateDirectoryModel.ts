@@ -47,10 +47,6 @@ export class UpdateDirectoryModel1799107200000 implements MigrationInterface {
       await runner.query(`ALTER TABLE ${table} ADD CONSTRAINT ${table}_directory_status
         CHECK (status IN ('available', 'unavailable'))`);
     }
-    for (const table of ['distribution_centers', 'logistics_points']) {
-      await runner.query(`ALTER TABLE ${table} ADD CONSTRAINT ${table}_city_nonblank
-        CHECK (btrim(city) <> '')`);
-    }
   }
 
   async down(runner: QueryRunner): Promise<void> {

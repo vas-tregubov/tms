@@ -16,7 +16,6 @@ import { PointEntity } from '../points/point.entity';
   "status IN ('available', 'unavailable')",
 )
 @Check('distribution_centers_name_nonblank', "btrim(name) <> ''")
-@Check('distribution_centers_city_nonblank', "btrim(city) <> ''")
 @Check('distribution_centers_address_nonblank', "btrim(address) <> ''")
 @Check(
   'distribution_centers_coordinates',

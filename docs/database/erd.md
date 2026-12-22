@@ -14,23 +14,23 @@ erDiagram
     trips ||--o{ trip_status_history : records
 
     drivers {
-        text code UK "server-generated, immutable"
+        text code UK
         uuid id PK
         text first_name
         text last_name
         text middle_name "nullable"
         text phone
         timestamptz archived_at "nullable"
-        text status "available or unavailable; no default"
+        text status
     }
     vehicles {
-        text code UK "server-generated, immutable"
+        text code UK
         uuid id PK
         text registration_number "unique while current"
         text type
         integer max_weight_kg
         numeric max_volume_m3
-        text status "available or unavailable; no default"
+        text status
         timestamptz archived_at "nullable"
     }
     points {
@@ -38,26 +38,26 @@ erDiagram
         text type
     }
     distribution_centers {
-        text code UK "server-generated, immutable"
+        text code UK
         uuid id PK, FK "points.id"
         text name
-        text city "required, nonblank"
+        text city "NOT NULL"
         text address
         double_precision latitude "nullable pair"
         double_precision longitude "nullable pair"
         timestamptz archived_at "nullable"
-        text status "available or unavailable; no default"
+        text status
     }
     logistics_points {
-        text code UK "server-generated, immutable"
+        text code UK
         uuid id PK, FK "points.id"
         text name
-        text city "required, nonblank"
+        text city "NOT NULL"
         text address
         double_precision latitude "nullable pair"
         double_precision longitude "nullable pair"
         text schedule
-        text status "available or unavailable; no default"
+        text status
         timestamptz archived_at "nullable"
     }
     routes {
@@ -129,17 +129,11 @@ erDiagram
 - Coordinate pairs are both null or both present, with latitude in [-90, 90]
   and longitude in [-180, 180].
 
-## Directory model
+## Directory constraints
 
-- Directory `code` is separate from the internal UUID. Each table has its own
-  non-cycling bigint sequence and formatting function, following Route/Trip numbers.
-- Prefixes are `РЦ-`, `ЛТ-`, `В-`, `ТС-`; numeric parts have at least four digits
-  and grow beyond 9999. Unique constraints cover archived rows as well.
-- `status` is `NOT NULL`, has no default, and has a CHECK allowing only `available`
-  and `unavailable`. It is independent of `archived_at` and resource reservations.
-- Both point directories have a required nonblank `city` text column.
-- UUIDs, point specializations, foreign keys, archival data and status history
-  retain their existing meaning. No availability-based assignment rules are added.
-- A single transactional migration requires empty directory tables in both up and
-  down directions. It refuses populated tables without deleting or changing records.
-  There is no intermediate schema or legacy-data backfill.
+- Each table generates `code` from its own non-cycling sequence. The column is
+  `NOT NULL` and unique across all rows, including archived records.
+- `status` is `NOT NULL` with no default. A CHECK permits only `available` and
+  `unavailable`.
+- Applying or reverting the directory migration requires all four tables to be
+  empty, including archived records.

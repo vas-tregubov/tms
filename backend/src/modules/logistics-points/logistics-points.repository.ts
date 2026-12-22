@@ -18,6 +18,10 @@ export class LogisticsPointsRepository {
     schedule: string;
     status: DirectoryStatus;
   }): Promise<LogisticsPointEntity> {
+    if (typeof input.city !== 'string' || !input.city.trim()) {
+      throw new TypeError('City must be a nonblank string.');
+    }
+    const city = input.city.trim();
     return this.dataSource.transaction(async (manager) => {
       const point = await manager.getRepository(PointEntity).save({
         type: 'logistics-point',
@@ -25,7 +29,7 @@ export class LogisticsPointsRepository {
       return manager.getRepository(LogisticsPointEntity).save({
         id: point.id,
         name: input.name,
-        city: input.city,
+        city,
         address: input.address,
         latitude: input.latitude ?? null,
         longitude: input.longitude ?? null,

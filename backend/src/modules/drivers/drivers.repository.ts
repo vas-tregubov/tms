@@ -16,7 +16,7 @@ export class DriversRepository {
     const search = options.search?.trim();
     if (search)
       query.andWhere(
-        "concat_ws(' ', driver.lastName, driver.firstName, driver.middleName, driver.phone) ILIKE :search",
+        "concat_ws(' ', driver.code, driver.lastName, driver.firstName, driver.middleName, driver.phone) ILIKE :search",
         { search: `%${search.replace(/[\\%_]/g, '\\$&')}%` },
       );
     const [items, total] = await query

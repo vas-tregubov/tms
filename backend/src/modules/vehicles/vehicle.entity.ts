@@ -1,9 +1,15 @@
-import { Column, Entity, Index, PrimaryColumn } from 'typeorm';
+import { Check, Column, Entity, Index, PrimaryColumn } from 'typeorm';
+
+import type { DirectoryStatus } from '../../shared/domain/directory-status';
 
 @Entity('vehicles')
+@Check('vehicles_directory_status', "status IN ('available', 'unavailable')")
 export class VehicleEntity {
   @PrimaryColumn('uuid', { default: () => 'gen_random_uuid()' })
   id!: string;
+
+  @Column('text', { unique: true, default: () => 'next_vehicle_code()' })
+  code!: string;
 
   @Index('vehicles_current_registration', {
     unique: true,
@@ -28,7 +34,7 @@ export class VehicleEntity {
   maxVolumeM3!: number;
 
   @Column('text')
-  status!: string;
+  status!: DirectoryStatus;
 
   @Column('timestamptz', { name: 'archived_at', nullable: true })
   archivedAt!: Date | null;

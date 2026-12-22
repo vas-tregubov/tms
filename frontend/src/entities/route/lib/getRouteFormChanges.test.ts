@@ -1,10 +1,26 @@
 import { expect, it } from 'vitest'
 
+import type { DistributionCenter } from '@/entities/distribution-center'
+
 import { getRouteFormChanges } from './getRouteFormChanges'
 
-const points = [
-  { id: 'north', name: 'РЦ Северный', address: 'Складская, 1' },
-  { id: 'central', name: 'Пункт Центральный', address: 'Складская, 2' },
+const points: DistributionCenter[] = [
+  {
+    code: 'РЦ-0001',
+    city: 'Москва',
+    status: 'available',
+    id: 'north',
+    name: 'РЦ Северный',
+    address: 'Складская, 1',
+  },
+  {
+    code: 'РЦ-0002',
+    city: 'Москва',
+    status: 'available',
+    id: 'central',
+    name: 'Пункт Центральный',
+    address: 'Складская, 2',
+  },
 ]
 const draft = {
   date: '2026-11-10',

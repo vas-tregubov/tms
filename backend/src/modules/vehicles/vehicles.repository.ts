@@ -16,7 +16,7 @@ export class VehiclesRepository {
     const search = options.search?.trim();
     if (search)
       query.andWhere(
-        '(vehicle.registrationNumber ILIKE :search OR vehicle.type ILIKE :search)',
+        '(vehicle.code ILIKE :search OR vehicle.registrationNumber ILIKE :search OR vehicle.type ILIKE :search)',
         { search: `%${search.replace(/[\\%_]/g, '\\$&')}%` },
       );
     const [items, total] = await query

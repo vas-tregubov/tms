@@ -3,26 +3,29 @@
 ## Distribution Center
 
 - `id`: string
+- `code`: string
 - `name`: string
+- `city`: string (required nonblank free text)
 - `address`: string
+- `status`: DirectoryStatus
 - `latitude`: number (optional; paired with longitude)
 - `longitude`: number (optional; paired with latitude)
 
 Coordinates are optional for both directory types. Latitude and longitude are
-supplied or cleared together; partial pairs are invalid. API responses always
-include both fields, using `null` for an absent pair. Latitude is within [-90, 90]
-and longitude within [-180, 180]. Coordinate requirement before planning remains
-open; no geocoding or real-address validation is implied.
+supplied or cleared together. Latitude ranges from -90 to 90 and longitude
+from -180 to 180. The city is entered separately from the address.
 
 ## Logistics Point
 
 - `id`: string
+- `code`: string
 - `name`: string
+- `city`: string (required nonblank free text)
 - `address`: string
 - `latitude`: number (optional; paired with longitude)
 - `longitude`: number (optional; paired with latitude)
 - `schedule`: string
-- `status`: string
+- `status`: DirectoryStatus
 
 ## Trip
 
@@ -59,29 +62,39 @@ These values are independent; neither is derived from the other.
 ## Driver
 
 - `id`: string
+- `code`: string
 - `firstName`: string
 - `lastName`: string
 - `middleName`: string (optional)
 - `phone`: string
+- `status`: DirectoryStatus
 
-Names are not unique. Do not store a duplicate `fullName`; format the name for the
-UI from its parts. API responses include `middleName: null` when absent; PATCH
-omission retains it and explicit `null` clears it. Search uses all name parts;
-the directory sorts by last name, first name, middle name (missing first), then ID.
-Phone numbers may be shared by multiple Drivers; phone canonicalization remains open.
+Drivers may share names and phone numbers. A driver's full name is composed
+from the individual name fields.
 
 ## Vehicle
 
 - `id`: string
+- `code`: string
 - `registrationNumber`: string
 - `type`: string
 - `maxWeightKg`: integer (kilograms)
 - `maxVolumeM3`: number (cubic metres; fractions allowed)
-- `status`: string
+- `status`: DirectoryStatus
 
-Vehicle capacity units are fixed; bounds, volume scale and registration
-normalization remain open. Vehicle and Logistics Point statuses remain strings;
-`available` and `active` in fixtures are not exhaustive enums.
+## Directory Public Codes and Availability
+
+Each record has an internal UUID and an automatically assigned public code.
+Each directory numbers records independently, starting at `РЦ-0001` for
+distribution centers, `ЛТ-0001` for logistics points, `В-0001` for drivers
+and `ТС-0001` for vehicles. Numbers use at least four digits and may have gaps.
+Codes are unique within each directory, immutable and never reused, even
+after archival.
+
+The dispatcher must select `available` (Доступен) or `unavailable` (Недоступен)
+when creating a record and can change it later. Unavailable records remain
+visible. Availability is independent of archival and driver or vehicle
+reservations. Assignment rules for unavailable records remain open.
 
 ## Route and Trip Statuses
 

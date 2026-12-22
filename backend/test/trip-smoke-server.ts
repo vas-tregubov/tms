@@ -9,12 +9,13 @@ import { AppModule } from '../src/app.module';
 import { createDatabaseOptions } from '../src/infrastructure/database/database.config';
 import { CreateRoutePersistence1795824000000 } from '../src/infrastructure/database/migrations/1795824000000-CreateRoutePersistence';
 import { UnifyRoutePoints1796428800000 } from '../src/infrastructure/database/migrations/1796428800000-UnifyRoutePoints';
-import { CreateTripDirectories1796860800000 } from '../src/infrastructure/database/migrations/1796860800000-CreateTripDirectories';
 import { CreateTrips1796860801000 } from '../src/infrastructure/database/migrations/1796860801000-CreateTrips';
 import { SimplifyTripRouteAssignments1798761600000 } from '../src/infrastructure/database/migrations/1798761600000-SimplifyTripRouteAssignments';
 import { RemoveDriverPhoneUniqueness1798848000000 } from '../src/infrastructure/database/migrations/1798848000000-RemoveDriverPhoneUniqueness';
 import { CreateStatusHistory1798934400000 } from '../src/infrastructure/database/migrations/1798934400000-CreateStatusHistory';
+import { CreateTripDirectories1796860800000 } from '../src/infrastructure/database/migrations/1796860800000-CreateTripDirectories';
 import { EnsureStatusHistoryChecks1799020800000 } from '../src/infrastructure/database/migrations/1799020800000-EnsureStatusHistoryChecks';
+import { UpdateDirectoryModel1799107200000 } from '../src/infrastructure/database/migrations/1799107200000-UpdateDirectoryModel';
 import { DistributionCentersRepository } from '../src/modules/distribution-centers/distribution-centers.repository';
 import { DriverEntity } from '../src/modules/drivers/driver.entity';
 import { RoutesRepository } from '../src/modules/routes/routes.repository';
@@ -39,6 +40,7 @@ const start = async () => {
       RemoveDriverPhoneUniqueness1798848000000,
       CreateStatusHistory1798934400000,
       EnsureStatusHistoryChecks1799020800000,
+      UpdateDirectoryModel1799107200000,
     ],
   });
   let stopping = false;
@@ -68,8 +70,18 @@ const start = async () => {
     await source.query(`CREATE SCHEMA "${schema}"`);
     await source.runMigrations();
     await source.getRepository(DriverEntity).save([
-      { firstName: 'Иван', lastName: 'Тестовый', phone: '+70000000101' },
-      { firstName: 'Пётр', lastName: 'Тестовый', phone: '+70000000102' },
+      {
+        status: 'available',
+        firstName: 'Иван',
+        lastName: 'Тестовый',
+        phone: '+70000000101',
+      },
+      {
+        status: 'available',
+        firstName: 'Пётр',
+        lastName: 'Тестовый',
+        phone: '+70000000102',
+      },
     ]);
     await source.getRepository(VehicleEntity).save([
       {
@@ -88,6 +100,8 @@ const start = async () => {
       },
     ]);
     const point = await new DistributionCentersRepository(source).create({
+      city: 'Test city',
+      status: 'available',
       name: 'Smoke Depot',
       address: 'Test address',
     });

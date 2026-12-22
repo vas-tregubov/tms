@@ -11,9 +11,7 @@ import { SimplifyTripRouteAssignments1798761600000 } from '../src/infrastructure
 import { RemoveDriverPhoneUniqueness1798848000000 } from '../src/infrastructure/database/migrations/1798848000000-RemoveDriverPhoneUniqueness';
 import { CreateStatusHistory1798934400000 } from '../src/infrastructure/database/migrations/1798934400000-CreateStatusHistory';
 import { EnsureStatusHistoryChecks1799020800000 } from '../src/infrastructure/database/migrations/1799020800000-EnsureStatusHistoryChecks';
-import { DistributionCentersRepository } from '../src/modules/distribution-centers/distribution-centers.repository';
 import { RouteEntity } from '../src/modules/routes/route.entity';
-import { RoutesRepository } from '../src/modules/routes/routes.repository';
 
 describe('Trip migrations (isolated PostgreSQL schema)', () => {
   const schema = `trip_migration_${randomUUID().replaceAll('-', '')}`;
@@ -54,17 +52,24 @@ describe('Trip migrations (isolated PostgreSQL schema)', () => {
     await source.initialize();
     await source.query(`CREATE SCHEMA "${schema}"`);
     await source.runMigrations();
-    const point = await new DistributionCentersRepository(source).create({
-      name: 'Existing Depot',
-      address: 'Existing address',
+    // Seed the historical schema with historical SQL, independent of today's Entity fields.
+    const pointId = randomUUID();
+    await source.transaction(async (manager) => {
+      await manager.query(
+        "INSERT INTO points (id, type) VALUES ($1, 'distribution-center')",
+        [pointId],
+      );
+      await manager.query(
+        "INSERT INTO distribution_centers (id, name, address) VALUES ($1, 'Existing Depot', 'Existing address')",
+        [pointId],
+      );
     });
-    const route = await new RoutesRepository(source).create({
-      date: '2026-12-10',
-      startPoint: { type: 'distribution-center', id: point.id },
-      endPoint: { type: 'distribution-center', id: point.id },
-      startTime: '09:00',
-      endTime: '10:00',
-    });
+    const [route] = await source.query<
+      { id: string; number: string; date: string }[]
+    >(
+      "INSERT INTO routes (date, start_point_id, end_point_id, start_time, end_time) VALUES ('2026-12-10', $1, $1, '09:00', '10:00') RETURNING id, number, date::text",
+      [pointId],
+    );
     await source.destroy();
     source.setOptions({
       migrations: [...existing, ...tripMigrations.slice(0, -1)],

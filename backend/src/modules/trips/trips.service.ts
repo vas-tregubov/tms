@@ -66,9 +66,15 @@ const details = (trip: TripEntity) => {
       status: route.status,
       comment: route.comment,
     })),
-    driver: { ...result.driver, phone: trip.driver.phone },
+    driver: {
+      ...result.driver,
+      code: trip.driver.code,
+      phone: trip.driver.phone,
+      status: trip.driver.status,
+    },
     vehicle: {
       ...result.vehicle,
+      code: trip.vehicle.code,
       type: trip.vehicle.type,
       maxWeightKg: trip.vehicle.maxWeightKg,
       maxVolumeM3: trip.vehicle.maxVolumeM3,

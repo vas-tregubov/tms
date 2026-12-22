@@ -99,3 +99,13 @@ it('recovers from a page that no longer exists while preserving filters', async 
     ),
   ).toBe('assigned')
 })
+
+it('shows the Trips empty state for a successful empty API response without filters', async () => {
+  fetch.mockResolvedValueOnce(Response.json(httpPage([], 0, 1, 5)))
+  renderPage()
+
+  expect(await screen.findByText('Рейсов пока нет')).toBeTruthy()
+  expect(screen.queryByRole('table')).toBeNull()
+  expect(screen.queryByRole('alert')).toBeNull()
+  expect(screen.queryByText('Маршрутов пока нет')).toBeNull()
+})

@@ -55,6 +55,15 @@ replace this project context and its document paths, not the review criteria.
 - After implementation, run relevant project checks and summarize the changes.
 - Keep project documentation and instruction files in English.
 
+## UI design
+
+- Figma is the source of truth for UI structure and visual design. Screens,
+  components, states, icons, colors, and spacing must match the approved designs.
+- Reuse existing design-system components and tokens.
+- If a required screen, component, or state is missing from Figma, tell the
+  developer and agree on a solution before implementing it. Do not invent or
+  change visual designs without approval.
+
 ## Planning and approval
 
 Show a short implementation plan before changing files. If the user has already

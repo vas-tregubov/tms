@@ -35,6 +35,7 @@ type DirectoryDialogProps = DirectoryEntry & {
 const DirectoryDialog = (props: DirectoryDialogProps) => {
   const common = {
     title: props.title,
+    isEditing: Boolean(props.record),
     vehicleTypes: props.vehicleTypes,
     onClose: props.onClose,
   }

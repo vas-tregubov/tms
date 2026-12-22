@@ -6,7 +6,11 @@ import Input from '@/shared/ui/input'
 import Modal from '@/shared/ui/modal'
 import Select from '@/shared/ui/select'
 
-import type { FormErrors, FormField } from '../model/formHelpers'
+import {
+  fieldChanged,
+  type FormErrors,
+  type FormField,
+} from '../model/formHelpers'
 
 type DirectoryFormProps<
   V extends Record<keyof V, string> & { status: string },
@@ -15,6 +19,7 @@ type DirectoryFormProps<
   fields: readonly FormField<V>[]
   validate: (values: V) => FormErrors<V>
   onSave: (values: V) => Promise<void>
+  isEditing?: boolean
   code?: string
   isPoint?: boolean
   title: string
@@ -28,6 +33,7 @@ const DirectoryForm = <V extends Record<keyof V, string> & { status: string }>({
   validate,
   onSave,
   code,
+  isEditing = false,
   isPoint = false,
   title,
   vehicleTypes,
@@ -49,12 +55,25 @@ const DirectoryForm = <V extends Record<keyof V, string> & { status: string }>({
       focusErrors.current = false
     }
   }, [errors])
+  const validateValues = (next: V): FormErrors<V> =>
+    Object.fromEntries(
+      Object.entries(validate(next)).filter(
+        ([name, error]) =>
+          error &&
+          (!isEditing ||
+            fieldChanged(
+              name,
+              next[name as keyof V],
+              initialValues[name as keyof V],
+            )),
+      ),
+    ) as FormErrors<V>
   const change = (name: keyof V & string, value: string) => {
     setValues((previous) => ({ ...previous, [name]: value }))
     setErrors((previous) => ({
       ...previous,
       [name]: previous[name]
-        ? validate({ ...values, [name]: value })[name]
+        ? validateValues({ ...values, [name]: value })[name]
         : undefined,
     }))
     setSaveError('')
@@ -102,7 +121,7 @@ const DirectoryForm = <V extends Record<keyof V, string> & { status: string }>({
         onSubmit={async (event) => {
           event.preventDefault()
           if (saving.current) return
-          const nextErrors = validate(values)
+          const nextErrors = validateValues(values)
           focusErrors.current = true
           setErrors(nextErrors)
           if (Object.keys(nextErrors).length) return

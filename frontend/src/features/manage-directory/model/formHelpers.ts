@@ -34,3 +34,13 @@ export const changedFields = <T extends object>(
     if (input[name] !== original[name]) changes[name] = input[name]
   return changes
 }
+
+export const fieldChanged = (name: string, value: string, initial: string) => {
+  const normalize = (text: string) => {
+    if (name === 'maxWeightKg') return text.trim() ? Number(text) : ''
+    if (name === 'maxVolumeM3')
+      return text.trim() ? Number(text.trim().replace(',', '.')) : ''
+    return name === 'schedule' || name === 'status' ? text : text.trim()
+  }
+  return !Object.is(normalize(value), normalize(initial))
+}

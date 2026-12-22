@@ -9,6 +9,7 @@ import {
 import {
   createMockDriver,
   initializeMockDrivers,
+  readMockDrivers,
   resetMockDrivers,
   updateMockDriver,
 } from '@/entities/driver/api/mockSource'
@@ -21,6 +22,7 @@ import {
 import {
   createMockVehicle,
   initializeMockVehicles,
+  readMockVehicles,
   resetMockVehicles,
   updateMockVehicle,
 } from '@/entities/vehicle/api/mockSource'
@@ -73,7 +75,7 @@ it('preserves point coordinates and UUID/code on edit and creates absent coordin
     }),
   ).toMatchObject({ code: 'ЛТ-0009', latitude: null, longitude: null })
 })
-it('generates independent immutable identities, expands beyond 9999 and does not mutate real snapshots', () => {
+it('generates independent immutable temporary codes outside the server namespace', () => {
   const original = {
     id: crypto.randomUUID(),
     code: 'В-9999',
@@ -99,8 +101,8 @@ it('generates independent immutable identities, expands beyond 9999 and does not
     maxVolumeM3: 1.5,
     status: 'available',
   })
-  expect(driver.code).toBe('В-10000')
-  expect(vehicle.code).toBe('ТС-0001')
+  expect(driver.code).toBe('В-LOCAL-0001')
+  expect(vehicle.code).toBe('ТС-LOCAL-0001')
   expect(driver.id).toMatch(/^[a-f0-9-]{36}$/)
   const changes = { phone: '456', code: 'FORGED', id: 'FORGED' }
   expect(updateMockDriver(original.id, changes)).toMatchObject({
@@ -185,3 +187,67 @@ it.each([
     )
   },
 )
+
+it('keeps local codes and field patches when server codes and other fields change', () => {
+  const driver = {
+    id: 'server-driver',
+    code: 'В-0001',
+    firstName: 'Иван',
+    lastName: 'Before',
+    middleName: null,
+    phone: '1234567',
+    status: 'available' as const,
+  }
+  const vehicle = {
+    id: 'server-vehicle',
+    code: 'ТС-0001',
+    registrationNumber: 'TEST-1',
+    type: 'Van',
+    maxWeightKg: 1,
+    maxVolumeM3: 1,
+    status: 'available' as const,
+  }
+  initializeMockDrivers([driver])
+  initializeMockVehicles([vehicle])
+  const localDriver = createMockDriver({ ...driver, lastName: 'Local' })
+  const localVehicle = createMockVehicle({
+    ...vehicle,
+    registrationNumber: 'LOCAL-1',
+  })
+  updateMockDriver(driver.id, { phone: '7654321' })
+  updateMockVehicle(vehicle.id, { type: 'Local type' })
+  initializeMockDrivers([
+    { ...driver, lastName: 'Server updated' },
+    { ...driver, id: 'server-next', code: 'В-0002' },
+  ])
+  initializeMockVehicles([
+    { ...vehicle, maxWeightKg: 999 },
+    { ...vehicle, id: 'server-next', code: 'ТС-0002' },
+  ])
+  const ds = readMockDrivers({ page: 1, limit: 100 })!.items
+  const vs = readMockVehicles({ page: 1, limit: 100 })!.items
+  expect(new Set(ds.map((x) => x.code)).size).toBe(3)
+  expect(new Set(vs.map((x) => x.code)).size).toBe(3)
+  expect(ds.find((x) => x.id === driver.id)).toMatchObject({
+    lastName: 'Server updated',
+    phone: '7654321',
+  })
+  expect(vs.find((x) => x.id === vehicle.id)).toMatchObject({
+    maxWeightKg: 999,
+    type: 'Local type',
+  })
+  expect(
+    readMockDrivers({ page: 1, limit: 5, search: localDriver.code })!.items.map(
+      (x) => x.id,
+    ),
+  ).toEqual([localDriver.id])
+  expect(
+    readMockVehicles({
+      page: 1,
+      limit: 5,
+      search: localVehicle.code,
+    })!.items.map((x) => x.id),
+  ).toEqual([localVehicle.id])
+  expect(createMockDriver(driver).code).toBe('В-LOCAL-0002')
+  expect(createMockVehicle(vehicle).code).toBe('ТС-LOCAL-0002')
+})

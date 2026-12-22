@@ -7,3 +7,5 @@ export type {
   DistributionCenterInput,
   DistributionCenterWrite,
 } from './api/types'
+
+export { getDistributionCenterPage } from './api/mockSource'

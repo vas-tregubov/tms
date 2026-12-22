@@ -11,8 +11,13 @@ let sequence = 0
 export const hasMockDriverWrites = () => created.length > 0 || edits.size > 0
 export const initializeMockDrivers = (items: Driver[]) => {
   // Refresh server records while retaining only explicitly edited fields and local additions.
+  const ids = new Set(items.map((item) => item.id))
+  const missingEdits = (records ?? []).filter(
+    (item) => edits.has(item.id) && !ids.has(item.id),
+  )
   records = [
     ...items.map((item) => ({ ...item, ...edits.get(item.id) })),
+    ...missingEdits,
     ...created,
   ]
 }
@@ -49,15 +54,10 @@ export const readMockDrivers = (params: {
 }
 export const createMockDriver = (input: DriverInput): Driver => {
   if (!records) throw new Error('Directory has not been loaded')
-  sequence =
-    records.reduce(
-      (maximum, item) =>
-        Math.max(maximum, Number(item.code.slice('В-'.length)) || 0),
-      sequence,
-    ) + 1
+  sequence += 1
   const record: Driver = {
     id: crypto.randomUUID(),
-    code: 'В-' + String(sequence).padStart(4, '0'),
+    code: 'В-LOCAL-' + String(sequence).padStart(4, '0'),
     firstName: input.firstName,
     lastName: input.lastName,
     middleName: input.middleName,
@@ -98,4 +98,13 @@ export const resetMockDrivers = () => {
   created = []
   edits.clear()
   sequence = 0
+}
+
+export const getDriverPage = (id: string, limit: number) => {
+  const items =
+    readMockDrivers({ page: 1, limit: Number.MAX_SAFE_INTEGER })?.items ?? []
+  return Math.max(
+    1,
+    Math.floor(items.findIndex((item) => item.id === id) / limit) + 1,
+  )
 }

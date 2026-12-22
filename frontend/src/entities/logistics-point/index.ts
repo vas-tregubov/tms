@@ -4,3 +4,5 @@ export {
   useSaveDirectoryLogisticsPointMutation,
 } from './api/directoryApi'
 export type { LogisticsPointInput, LogisticsPointWrite } from './api/types'
+
+export { getLogisticsPointPage } from './api/mockSource'

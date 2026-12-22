@@ -1,3 +1,5 @@
+import { useState } from 'react'
+
 import type {
   DirectoryKind,
   DirectorySubmission,
@@ -6,18 +8,26 @@ import type {
 import {
   useGetDirectoryDistributionCentersQuery,
   useSaveDirectoryDistributionCenterMutation,
+  getDistributionCenterPage,
 } from '@/entities/distribution-center'
 import {
   useGetDirectoryDriversQuery,
+  useGetDriversSnapshotQuery,
+  hasMockDriverWrites,
   useSaveDirectoryDriverMutation,
+  getDriverPage,
 } from '@/entities/driver'
 import {
   useGetDirectoryLogisticsPointsQuery,
   useSaveDirectoryLogisticsPointMutation,
+  getLogisticsPointPage,
 } from '@/entities/logistics-point'
 import {
   useGetDirectoryVehiclesQuery,
+  useGetVehiclesSnapshotQuery,
+  hasMockVehicleWrites,
   useSaveDirectoryVehicleMutation,
+  getVehiclePage,
 } from '@/entities/vehicle'
 
 import { DIRECTORY_PAGE_SIZE } from '../config'
@@ -26,6 +36,16 @@ export const useDirectoriesData = (
   page: number,
   search: string,
 ) => {
+  const [refreshDriversOnMount] = useState(hasMockDriverWrites)
+  const [refreshVehiclesOnMount] = useState(hasMockVehicleWrites)
+  const driversSnapshot = useGetDriversSnapshotQuery(undefined, {
+    skip: !hasMockDriverWrites(),
+    refetchOnMountOrArgChange: refreshDriversOnMount,
+  })
+  const vehiclesSnapshot = useGetVehiclesSnapshotQuery(undefined, {
+    skip: !hasMockVehicleWrites(),
+    refetchOnMountOrArgChange: refreshVehiclesOnMount,
+  })
   const args = {
     page,
     limit: DIRECTORY_PAGE_SIZE,
@@ -60,7 +80,22 @@ export const useDirectoriesData = (
     drivers: driversCount,
     vehicles: vehiclesCount,
   }
-  const query = queries[kind]
+  const selectedQuery = queries[kind]
+  const snapshot =
+    kind === 'drivers'
+      ? driversSnapshot
+      : kind === 'vehicles'
+        ? vehiclesSnapshot
+        : undefined
+  const query = {
+    ...selectedQuery,
+    isError: selectedQuery.isError || Boolean(snapshot?.isError),
+    isFetching: selectedQuery.isFetching || Boolean(snapshot?.isFetching),
+    refetch: () =>
+      snapshot && !snapshot.isUninitialized
+        ? snapshot.refetch()
+        : selectedQuery.refetch(),
+  }
   const [saveCenter] = useSaveDirectoryDistributionCenterMutation()
   const [savePoint] = useSaveDirectoryLogisticsPointMutation()
   const [saveDriver] = useSaveDirectoryDriverMutation()
@@ -69,17 +104,25 @@ export const useDirectoriesData = (
   const save = async (submission: DirectorySubmission) => {
     switch (submission.kind) {
       case 'distribution-centers':
-        await saveCenter(submission.request).unwrap()
-        break
+        return getDistributionCenterPage(
+          (await saveCenter(submission.request).unwrap()).id,
+          DIRECTORY_PAGE_SIZE,
+        )
       case 'logistics-points':
-        await savePoint(submission.request).unwrap()
-        break
+        return getLogisticsPointPage(
+          (await savePoint(submission.request).unwrap()).id,
+          DIRECTORY_PAGE_SIZE,
+        )
       case 'drivers':
-        await saveDriver(submission.request).unwrap()
-        break
+        return getDriverPage(
+          (await saveDriver(submission.request).unwrap()).id,
+          DIRECTORY_PAGE_SIZE,
+        )
       case 'vehicles':
-        await saveVehicle(submission.request).unwrap()
-        break
+        return getVehiclePage(
+          (await saveVehicle(submission.request).unwrap()).id,
+          DIRECTORY_PAGE_SIZE,
+        )
     }
   }
   return {

@@ -171,6 +171,7 @@ const Combobox = ({
               onMouseDown={(event) => event.preventDefault()}
               onClick={() => {
                 setQuery('')
+                if (allowCustomValue) onChange('')
                 setActiveIndex(-1)
                 inputRef.current?.focus()
               }}

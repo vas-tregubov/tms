@@ -394,3 +394,164 @@ it.each([
     })
   },
 )
+
+it.each([
+  {
+    kind: 'drivers' as const,
+    record: {
+      id: 'legacy',
+      code: 'В-0001',
+      firstName: '3123',
+      lastName: '123',
+      middleName: '43124',
+      phone: 'legacy',
+      status: 'available' as const,
+    },
+  },
+  {
+    kind: 'vehicles' as const,
+    record: {
+      id: 'legacy',
+      code: 'ТС-0001',
+      registrationNumber: 'ава',
+      type: 'Van',
+      maxWeightKg: -1,
+      maxVolumeM3: 0,
+      status: 'available' as const,
+    },
+  },
+  {
+    kind: 'distribution-centers' as const,
+    record: {
+      id: 'legacy',
+      code: 'РЦ-0001',
+      name: 'Point',
+      city: 'Москва',
+      address: '\t',
+      latitude: null,
+      longitude: null,
+      status: 'available' as const,
+    },
+  },
+  {
+    kind: 'logistics-points' as const,
+    record: {
+      id: 'legacy',
+      code: 'ЛТ-0001',
+      name: 'Point',
+      city: 'Москва',
+      address: '\t',
+      schedule: '',
+      latitude: null,
+      longitude: null,
+      status: 'available' as const,
+    },
+  },
+])(
+  'allows a status-only PATCH for $kind with unchanged legacy values',
+  async (entry) => {
+    const onSave = vi.fn().mockResolvedValue(undefined)
+    render(
+      <DirectoryDialog
+        {...entry}
+        title="Редактировать"
+        vehicleTypes={[]}
+        onSave={onSave}
+        onClose={vi.fn()}
+      />,
+    )
+    fireEvent.change(screen.getByLabelText('Статус'), {
+      target: { value: 'unavailable' },
+    })
+    fireEvent.click(screen.getByRole('button', { name: 'Сохранить' }))
+    await waitFor(() =>
+      expect(onSave).toHaveBeenCalledWith({
+        kind: entry.kind,
+        request: { id: 'legacy', changes: { status: 'unavailable' } },
+      }),
+    )
+  },
+)
+
+it('validates edited legacy fields and clears errors when the original value is restored', async () => {
+  const onSave = vi.fn().mockResolvedValue(undefined)
+  render(
+    <DirectoryDialog
+      kind="drivers"
+      record={{
+        id: 'legacy',
+        code: 'В-0001',
+        firstName: '123',
+        lastName: 'Name',
+        middleName: null,
+        phone: 'legacy',
+        status: 'available',
+      }}
+      title="Редактировать"
+      vehicleTypes={[]}
+      onSave={onSave}
+      onClose={vi.fn()}
+    />,
+  )
+  fireEvent.change(screen.getByLabelText('Статус'), {
+    target: { value: 'unavailable' },
+  })
+  fireEvent.change(screen.getByLabelText('Имя'), { target: { value: '456' } })
+  fireEvent.click(screen.getByRole('button', { name: 'Сохранить' }))
+  expect(onSave).not.toHaveBeenCalled()
+  expect(screen.getByLabelText('Имя').getAttribute('aria-invalid')).toBe('true')
+  fireEvent.change(screen.getByLabelText('Имя'), { target: { value: '123' } })
+  expect(screen.getByLabelText('Имя').getAttribute('aria-invalid')).not.toBe(
+    'true',
+  )
+  expect(
+    screen.queryByText('Используйте буквы, пробелы, дефисы и апострофы'),
+  ).toBeNull()
+  fireEvent.click(screen.getByRole('button', { name: 'Сохранить' }))
+  await waitFor(() =>
+    expect(onSave).toHaveBeenCalledWith({
+      kind: 'drivers',
+      request: { id: 'legacy', changes: { status: 'unavailable' } },
+    }),
+  )
+})
+
+it('rejects a decimal comma in an edited weight even when it resembles the original integer', async () => {
+  const onSave = vi.fn().mockResolvedValue(undefined)
+  render(
+    <DirectoryDialog
+      kind="vehicles"
+      record={{
+        id: 'vehicle',
+        code: 'ТС-0001',
+        registrationNumber: 'TEST-1',
+        type: 'Van',
+        maxWeightKg: 1000,
+        maxVolumeM3: 12.5,
+        status: 'available',
+      }}
+      title="Редактировать"
+      vehicleTypes={[]}
+      onSave={onSave}
+      onClose={vi.fn()}
+    />,
+  )
+  fireEvent.change(screen.getByLabelText('Максимальный вес, кг'), {
+    target: { value: '1000,0' },
+  })
+  fireEvent.click(screen.getByRole('button', { name: 'Сохранить' }))
+  expect(onSave).not.toHaveBeenCalled()
+  expect(
+    screen.getByText('Введите целое число больше нуля, например: 1500'),
+  ).toBeTruthy()
+  fireEvent.change(screen.getByLabelText('Максимальный вес, кг'), {
+    target: { value: '1001' },
+  })
+  fireEvent.click(screen.getByRole('button', { name: 'Сохранить' }))
+  await waitFor(() =>
+    expect(onSave).toHaveBeenCalledWith({
+      kind: 'vehicles',
+      request: { id: 'vehicle', changes: { maxWeightKg: 1001 } },
+    }),
+  )
+})

@@ -171,3 +171,13 @@ export const resetMockLogisticsPoints = (
   records = items.map((item) => ({ ...item }))
   sequence = 0
 }
+
+export const getLogisticsPointPage = (id: string, limit: number) => {
+  const items =
+    readMockLogisticsPoints({ page: 1, limit: Number.MAX_SAFE_INTEGER })
+      ?.items ?? []
+  return Math.max(
+    1,
+    Math.floor(items.findIndex((item) => item.id === id) / limit) + 1,
+  )
+}

@@ -1,6 +1,9 @@
+import { driverSnapshotApi } from '@/entities/driver/api/directoryApi'
+import { vehicleSnapshotApi } from '@/entities/vehicle/api/directoryApi'
 import { configureStore } from '@reduxjs/toolkit'
 import {
   fireEvent,
+  act,
   render,
   screen,
   waitFor,
@@ -215,7 +218,7 @@ it('creates a temporary driver from the real list without POST or leaking into b
     target: { value: 'available' },
   })
   fireEvent.click(screen.getByRole('button', { name: 'Сохранить' }))
-  await screen.findByText('В-0002')
+  await screen.findByText('В-LOCAL-0001')
   expect(drivers).toHaveLength(1)
   expect(
     fetch.mock.calls.every(
@@ -244,8 +247,17 @@ it('shows real API errors, retries and never substitutes mock data after a tempo
     screen.getByRole('searchbox', { name: 'Поиск в справочнике' }),
     { target: { value: 'В-0001' } },
   )
+  await act(async () => {
+    await store.dispatch(
+      driverSnapshotApi.endpoints.getDriversSnapshot.initiate(undefined, {
+        forceRefetch: true,
+        subscribe: false,
+      }),
+    )
+  })
   await screen.findByText('Не удалось загрузить справочник')
-  expect(screen.queryByRole('table')).toBeNull()
+  expect(screen.getByRole('table')).toBeTruthy()
+  expect(screen.getByText('7890123')).toBeTruthy()
   fetch.mockImplementation(respond)
   fireEvent.click(screen.getByRole('button', { name: 'Повторить попытку' }))
   await screen.findByText('7890123')
@@ -285,8 +297,8 @@ it('creates and edits a vehicle with free input and fractional volume', async ()
     target: { value: 'unavailable' },
   })
   fireEvent.click(screen.getByRole('button', { name: 'Сохранить' }))
-  await screen.findByText('ТС-0002')
-  const row = screen.getByText('ТС-0002').closest('tr')!
+  await screen.findByText('ТС-LOCAL-0001')
+  const row = screen.getByText('ТС-LOCAL-0001').closest('tr')!
   expect(within(row).getByText('17.25')).toBeTruthy()
   fireEvent.click(
     within(row).getByRole('menuitem', { name: 'Редактировать', hidden: true }),
@@ -296,7 +308,7 @@ it('creates and edits a vehicle with free input and fractional volume', async ()
   })
   fireEvent.click(screen.getByRole('button', { name: 'Сохранить' }))
   await screen.findByText('UPDATED-TEST-123')
-  expect(screen.getByText('ТС-0002')).toBeTruthy()
+  expect(screen.getByText('ТС-LOCAL-0001')).toBeTruthy()
 })
 it('shows loading and empty real lists without substituting demo records', async () => {
   const pending: { resolve: (response: Response) => void; limit: number }[] = []
@@ -336,6 +348,14 @@ it('refreshes real server records after local edits, preserves only the edited f
       lastName: `Новый ${i}`,
     })),
   ]
+  await act(async () => {
+    await store.dispatch(
+      driverSnapshotApi.endpoints.getDriversSnapshot.initiate(undefined, {
+        forceRefetch: true,
+        subscribe: false,
+      }),
+    )
+  })
   fireEvent.change(
     screen.getByRole('searchbox', { name: 'Поиск в справочнике' }),
     { target: { value: 'В-0105' } },
@@ -391,6 +411,14 @@ it('shows fresh vehicle fields while retaining a locally edited registration', a
       registrationNumber: 'SERVER-1',
     },
   ]
+  await act(async () => {
+    await store.dispatch(
+      vehicleSnapshotApi.endpoints.getVehiclesSnapshot.initiate(undefined, {
+        forceRefetch: true,
+        subscribe: false,
+      }),
+    )
+  })
   fireEvent.change(
     screen.getByRole('searchbox', { name: 'Поиск в справочнике' }),
     { target: { value: 'LOCAL-1' } },
@@ -471,5 +499,125 @@ it.each(['drivers', 'vehicles'])(
         ['1', '5'].includes(url.searchParams.get('limit')!),
       ),
     ).toBe(true)
+  },
+)
+
+it.each(['drivers', 'vehicles'] as const)(
+  'reuses one %s snapshot for searches, pages, counts and writes, and refreshes on reentry',
+  async (kind) => {
+    const items = Array.from({ length: 105 }, (_, index) => ({
+      ...(kind === 'drivers' ? drivers[0] : vehicles[0]),
+      id: `server-${index}`,
+      code: `${kind === 'drivers' ? 'В' : 'ТС'}-${String(index + 1).padStart(4, '0')}`,
+    }))
+    if (kind === 'drivers') serverDrivers = items as typeof serverDrivers
+    else serverVehicles = items as typeof serverVehicles
+    const view = renderPage(`/directories?directory=${kind}`)
+    await screen.findByText(kind === 'drivers' ? 'В-0001' : 'ТС-0001')
+    fireEvent.click(
+      screen.getAllByRole('menuitem', {
+        name: 'Редактировать',
+        hidden: true,
+      })[0],
+    )
+    fireEvent.change(screen.getByLabelText('Статус'), {
+      target: {
+        value:
+          'available' ===
+          (kind === 'drivers' ? drivers[0].status : vehicles[0].status)
+            ? 'unavailable'
+            : 'available',
+      },
+    })
+    fireEvent.click(screen.getByRole('button', { name: 'Сохранить' }))
+    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull())
+    await waitFor(() =>
+      expect(
+        fetch.mock.calls.filter(
+          ([r]) =>
+            new URL((r as Request).url).pathname === `/api/${kind}` &&
+            new URL((r as Request).url).searchParams.get('limit') === '100',
+        ),
+      ).toHaveLength(2),
+    )
+    const calls = fetch.mock.calls.length
+    fireEvent.change(
+      screen.getByRole('searchbox', { name: 'Поиск в справочнике' }),
+      { target: { value: kind === 'drivers' ? 'В-0105' : 'ТС-0105' } },
+    )
+    await screen.findByText(kind === 'drivers' ? 'В-0105' : 'ТС-0105')
+    fireEvent.change(
+      screen.getByRole('searchbox', { name: 'Поиск в справочнике' }),
+      { target: { value: '' } },
+    )
+    await screen.findByText(kind === 'drivers' ? 'В-0001' : 'ТС-0001')
+    fireEvent.click(screen.getByRole('button', { name: '2' }))
+    await screen.findByText(/Показано 6–10/)
+    expect(fetch).toHaveBeenCalledTimes(calls)
+    view.unmount()
+    renderPage(`/directories?directory=${kind}`)
+    await waitFor(() =>
+      expect(
+        fetch.mock.calls.filter(
+          ([r]) =>
+            new URL((r as Request).url).pathname === `/api/${kind}` &&
+            new URL((r as Request).url).searchParams.get('limit') === '100',
+        ),
+      ).toHaveLength(4),
+    )
+  },
+)
+
+it.each(['drivers', 'vehicles'] as const)(
+  'shows a new %s record on its sorted page and clears an excluding search',
+  async (kind) => {
+    if (kind === 'drivers')
+      serverDrivers = Array.from({ length: 12 }, (_, i) => ({
+        ...drivers[0],
+        id: `d-${i}`,
+        code: `В-${i + 1}`,
+        lastName: 'Андреев',
+      }))
+    else
+      serverVehicles = Array.from({ length: 12 }, (_, i) => ({
+        ...vehicles[0],
+        id: `v-${i}`,
+        code: `ТС-${i + 1}`,
+        registrationNumber: `AAA-${i}`,
+      }))
+    renderPage(`/directories?directory=${kind}&search=exclude`)
+    await screen.findByText('По вашему запросу ничего не найдено')
+    fireEvent.click(screen.getByRole('button', { name: 'Добавить' }))
+    for (const [label, value] of kind === 'drivers'
+      ? [
+          ['Фамилия', 'Яковлев'],
+          ['Имя', 'Иван'],
+          ['Телефон', '1234567'],
+        ]
+      : [
+          ['Госномер', 'ZZZ-123'],
+          ['Тип транспорта', 'Van'],
+          ['Максимальный вес, кг', '1'],
+          ['Максимальный объём, м³', '1,5'],
+        ])
+      fireEvent.change(screen.getByLabelText(label), { target: { value } })
+    fireEvent.change(screen.getByLabelText('Статус'), {
+      target: { value: 'available' },
+    })
+    fireEvent.click(screen.getByRole('button', { name: 'Сохранить' }))
+    await screen.findByText(
+      kind === 'drivers' ? 'В-LOCAL-0001' : 'ТС-LOCAL-0001',
+    )
+    expect(
+      (
+        screen.getByRole('searchbox', {
+          name: 'Поиск в справочнике',
+        }) as HTMLInputElement
+      ).value,
+    ).toBe('')
+    expect(
+      screen.getByRole('button', { name: '3' }).getAttribute('aria-current'),
+    ).toBe('page')
+    expect(screen.getByText(/из 13/)).toBeTruthy()
   },
 )

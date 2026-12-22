@@ -54,18 +54,8 @@ const DirectoriesPage = () => {
       { replace: true },
     )
   const save = async (submission: DirectorySubmission) => {
-    await saveRecord(submission)
+    const nextPage = await saveRecord(submission)
     if ('input' in submission.request) {
-      let nextPage = 1
-      if (
-        submission.kind === 'distribution-centers' ||
-        submission.kind === 'logistics-points'
-      ) {
-        const result = await counts[submission.kind].refetch()
-        const total =
-          result.data?.total ?? (counts[submission.kind].data?.total ?? 0) + 1
-        nextPage = Math.max(1, Math.ceil(total / DIRECTORY_PAGE_SIZE))
-      }
       setParams(
         (previous) => {
           const next = new URLSearchParams(previous)
@@ -151,7 +141,7 @@ const DirectoriesPage = () => {
             : 'Временные моковые данные: API этого справочника ещё не реализован.'}{' '}
           Изменения не сохраняются на сервере и сбрасываются после перезагрузки.
         </p>
-        {query.isError ? (
+        {query.isError && (
           <div
             role="alert"
             className="flex flex-col items-center gap-3 py-10 text-center"
@@ -167,7 +157,8 @@ const DirectoriesPage = () => {
               Повторить попытку
             </Button>
           </div>
-        ) : !data ? (
+        )}
+        {!data && query.isError ? null : !data ? (
           <div className="flex justify-center py-10">
             <Loader label="Загрузка справочника" />
           </div>

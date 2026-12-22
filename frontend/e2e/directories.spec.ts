@@ -69,7 +69,7 @@ test('creates and edits directory records with native dialogs, keyboard menus an
   await page.getByLabel('Максимальный объём, м³').fill('17,25')
   await page.getByLabel('Статус').selectOption('available')
   await page.getByRole('button', { name: 'Сохранить', exact: true }).click()
-  await expect(page.getByText('ТС-0001', { exact: true })).toBeVisible()
+  await expect(page.getByText('ТС-LOCAL-0001', { exact: true })).toBeVisible()
   await expect(
     page.getByText('Нестандартный фургон', { exact: true }),
   ).toBeVisible()

@@ -9,7 +9,9 @@ import { DataSource } from 'typeorm';
 import { AppModule } from '../src/app.module';
 import { createDatabaseOptions } from '../src/infrastructure/database/database.config';
 import { CreateRoutePersistence1795824000000 } from '../src/infrastructure/database/migrations/1795824000000-CreateRoutePersistence';
+import { CreateTripDirectories1796860800000 } from '../src/infrastructure/database/migrations/1796860800000-CreateTripDirectories';
 import { UnifyRoutePoints1796428800000 } from '../src/infrastructure/database/migrations/1796428800000-UnifyRoutePoints';
+import { UpdateDirectoryModel1799107200000 } from '../src/infrastructure/database/migrations/1799107200000-UpdateDirectoryModel';
 import { DistributionCentersRepository } from '../src/modules/distribution-centers/distribution-centers.repository';
 import { LogisticsPointsRepository } from '../src/modules/logistics-points/logistics-points.repository';
 import { LogisticsPointEntity } from '../src/modules/logistics-points/logistics-point.entity';
@@ -44,6 +46,8 @@ describe('Routes HTTP API', () => {
       migrations: [
         CreateRoutePersistence1795824000000,
         UnifyRoutePoints1796428800000,
+        CreateTripDirectories1796860800000,
+        UpdateDirectoryModel1799107200000,
       ],
     });
     await source.initialize();
@@ -73,14 +77,17 @@ describe('Routes HTTP API', () => {
       `TRUNCATE "${schema}".routes, "${schema}".distribution_centers, "${schema}".logistics_points, "${schema}".points`,
     );
     const center = await new DistributionCentersRepository(source).create({
+      city: 'Test city',
+      status: 'available',
       name: 'Alpha Depot',
       address: 'Private directory address',
     });
     const point = await new LogisticsPointsRepository(source).create({
+      city: 'Test city',
       name: 'Beta Point',
       address: 'Private directory address',
       schedule: 'Daily',
-      status: 'active',
+      status: 'available',
     });
     centerId = center.id;
     logisticsPointId = point.id;
@@ -372,6 +379,8 @@ describe('Routes HTTP API', () => {
 
   it('rejects an ID from the wrong directory without inserting or changing a Route', async () => {
     const center = await new DistributionCentersRepository(source).create({
+      city: 'Test city',
+      status: 'available',
       name: 'DC only',
       address: 'Test depot address',
     });

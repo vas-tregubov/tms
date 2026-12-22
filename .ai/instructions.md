@@ -101,9 +101,13 @@ does not enforce every possible invocation or replace the sandbox.
 - Keep Husky, CI, sandboxing and other protections enabled. Disabling them,
   changing permissions or security instructions, or connecting new MCP servers
   requires explicit developer approval.
-- Obtain explicit developer approval before installing, removing or updating
-  dependencies, changing CI/Husky/security mechanisms, migrating a working
-  database, bulk deleting files or accessing paths outside the project.
+- Developers install, remove and update dependencies and edit manifests and
+  lockfiles. Agents may run npm ci with explicit developer approval.
+- Obtain explicit developer approval before changing CI/Husky/security mechanisms,
+  migrating a working database, bulk deleting files or accessing paths outside
+  the project.
+- Backend development servers bind to 127.0.0.1. Binding to another interface
+  requires explicit developer approval.
 - Run database tests and smoke checks only against verified isolated `tms_test`
   resources. Never treat a command allow rule as proof of database isolation.
 - Do not use aliases, alternate executables, interpreters, scripts, MCP tools or

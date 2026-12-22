@@ -14,7 +14,11 @@ async function bootstrap() {
     ],
   });
   app.enableShutdownHooks();
-  await app.listen(process.env.PORT ?? 3000);
+  if (process.env.NODE_ENV === 'development') {
+    await app.listen(process.env.PORT ?? 3000, '127.0.0.1');
+  } else {
+    await app.listen(process.env.PORT ?? 3000);
+  }
 }
 bootstrap().catch((error: unknown) => {
   console.error(error);

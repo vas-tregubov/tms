@@ -7,6 +7,7 @@ import type { App } from 'supertest/types';
 import { DataSource } from 'typeorm';
 
 import { AppModule } from '../src/app.module';
+import { UpdateDirectoryModel1799107200000 } from '../src/infrastructure/database/migrations/1799107200000-UpdateDirectoryModel';
 import { createDatabaseOptions } from '../src/infrastructure/database/database.config';
 import { CreateRoutePersistence1795824000000 } from '../src/infrastructure/database/migrations/1795824000000-CreateRoutePersistence';
 import { UnifyRoutePoints1796428800000 } from '../src/infrastructure/database/migrations/1796428800000-UnifyRoutePoints';
@@ -53,6 +54,7 @@ describe('Trips HTTP API (PostgreSQL)', () => {
         RemoveDriverPhoneUniqueness1798848000000,
         CreateStatusHistory1798934400000,
         EnsureStatusHistoryChecks1799020800000,
+        UpdateDirectoryModel1799107200000,
       ],
     });
     await source.initialize();
@@ -83,8 +85,18 @@ describe('Trips HTTP API (PostgreSQL)', () => {
       "${schema}".routes, "${schema}".drivers,
       "${schema}".vehicles, "${schema}".distribution_centers, "${schema}".logistics_points, "${schema}".points`);
     [driver, otherDriver] = await source.getRepository(DriverEntity).save([
-      { firstName: 'Иван', lastName: 'Петров', phone: '+70000000001' },
-      { firstName: 'Пётр', lastName: 'Иванов', phone: '+70000000002' },
+      {
+        status: 'available',
+        firstName: 'Иван',
+        lastName: 'Петров',
+        phone: '+70000000001',
+      },
+      {
+        status: 'available',
+        firstName: 'Пётр',
+        lastName: 'Иванов',
+        phone: '+70000000002',
+      },
     ]);
     [vehicle, otherVehicle] = await source.getRepository(VehicleEntity).save([
       {
@@ -104,6 +116,8 @@ describe('Trips HTTP API (PostgreSQL)', () => {
     ]);
     pointId = (
       await new DistributionCentersRepository(source).create({
+        city: 'Test city',
+        status: 'available',
         name: 'Original depot',
         address: 'Address',
       })
@@ -162,11 +176,13 @@ describe('Trips HTTP API (PostgreSQL)', () => {
       true,
     );
     expect(Object.keys(trip.driver).sort()).toEqual([
+      'code',
       'firstName',
       'id',
       'lastName',
       'middleName',
       'phone',
+      'status',
     ]);
     expect(trip.vehicle.maxVolumeM3).toBe(12.5);
     await source.destroy();
@@ -229,8 +245,45 @@ describe('Trips HTTP API (PostgreSQL)', () => {
       .expect(400);
   });
 
+  it('exposes public codes and unavailable records without changing assignment rules', async () => {
+    await source
+      .getRepository(DriverEntity)
+      .update(driver.id, { status: 'unavailable' });
+    await source
+      .getRepository(VehicleEntity)
+      .update(vehicle.id, { status: 'unavailable' });
+    const drivers = await request(app.getHttpServer())
+      .get(`/api/drivers?search=${encodeURIComponent(driver.code)}`)
+      .expect(200);
+    expect(drivers.body).toMatchObject({
+      total: 1,
+      items: [{ id: driver.id, code: driver.code, status: 'unavailable' }],
+    });
+    const vehicles = await request(app.getHttpServer())
+      .get(`/api/vehicles?search=${encodeURIComponent(vehicle.code)}`)
+      .expect(200);
+    expect(vehicles.body).toMatchObject({
+      total: 1,
+      items: [{ id: vehicle.id, code: vehicle.code, status: 'unavailable' }],
+    });
+    const trip = await create({});
+    expect(trip.driver).toMatchObject({
+      code: driver.code,
+      status: 'unavailable',
+    });
+    expect(trip.vehicle).toMatchObject({
+      code: vehicle.code,
+      status: 'unavailable',
+    });
+    await request(app.getHttpServer())
+      .patch(`/api/trips/${trip.id}`)
+      .send({ comment: 'Existing assignment retained' })
+      .expect(200);
+  });
+
   it('allows different Drivers to share a company phone number', async () => {
     await source.getRepository(DriverEntity).save({
+      status: 'available',
       firstName: 'Анна',
       lastName: 'Сидорова',
       phone: driver.phone,

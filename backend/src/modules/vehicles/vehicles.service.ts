@@ -17,6 +17,7 @@ export class VehiclesService {
       ...result,
       items: result.items.map((vehicle) => ({
         id: vehicle.id,
+        code: vehicle.code,
         registrationNumber: vehicle.registrationNumber,
         type: vehicle.type,
         maxWeightKg: vehicle.maxWeightKg,

@@ -150,8 +150,8 @@ fixtures. Route/Trip changes live in the document's memory: reloads and new tabs
 do not share those changes. After saving, continue through SPA links/buttons
 inside the same document. No backend, reset API, or authentication is required.
 
-The existing frontend GitHub Actions workflow runs E2E on pull requests into
-`develop` and `main`. It reuses checkout, Node setup, and `npm ci`, installs
+The existing frontend GitHub Actions workflow runs E2E on pushes to all branches
+and pull requests into `main`. It reuses checkout, Node setup, and `npm ci`, installs
 Chromium with `npx playwright install --with-deps --only-shell chromium`, and
 runs `npm run test:e2e`. With `CI` set, Playwright skips building and previews
 the `dist` output from the preceding Production build step in the same job.
@@ -242,8 +242,8 @@ The target frontend PR checks are:
 - production build;
 - Playwright E2E.
 
-The existing frontend workflow runs these checks for pull requests into `develop`
-and `main`.
+The existing frontend workflow runs these checks on pushes to all branches
+and pull requests into `main`.
 
 Do not move the full test suite into local Git hooks.
 

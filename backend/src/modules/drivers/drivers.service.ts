@@ -16,12 +16,14 @@ export class DriversService {
     return {
       ...result,
       items: result.items.map(
-        ({ id, firstName, lastName, middleName, phone }) => ({
+        ({ id, code, firstName, lastName, middleName, phone, status }) => ({
           id,
+          code,
           firstName,
           lastName,
           middleName,
           phone,
+          status,
         }),
       ),
     };

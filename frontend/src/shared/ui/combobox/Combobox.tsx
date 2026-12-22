@@ -16,6 +16,8 @@ type ComboboxProps = {
   helper?: string
   error?: string
   disabled?: boolean
+  allowCustomValue?: boolean
+  required?: boolean
 }
 
 const Combobox = ({
@@ -28,6 +30,8 @@ const Combobox = ({
   helper = 'Введите часть названия или откройте список',
   error,
   disabled = false,
+  allowCustomValue = false,
+  required = false,
 }: ComboboxProps) => {
   const id = useId()
   const rootRef = useRef<HTMLDivElement>(null)
@@ -103,6 +107,8 @@ const Combobox = ({
             ref={inputRef}
             id={id}
             role="combobox"
+            required={required}
+            aria-required={required || undefined}
             aria-expanded={open}
             aria-controls={open ? `${id}-list` : undefined}
             aria-autocomplete="list"
@@ -116,7 +122,11 @@ const Combobox = ({
             autoComplete="off"
             disabled={disabled}
             placeholder={placeholder}
-            value={isTyping ? query : (selected?.label ?? '')}
+            value={
+              isTyping
+                ? query
+                : (selected?.label ?? (allowCustomValue ? value : ''))
+            }
             className="min-w-0 flex-1 bg-transparent text-sm leading-5 placeholder:text-muted focus:outline-none disabled:cursor-not-allowed"
             onClick={() => setIsOpen(true)}
             onChange={(event) => {
@@ -124,7 +134,8 @@ const Combobox = ({
               setIsTyping(true)
               setIsOpen(true)
               setActiveIndex(-1)
-              if (value) onChange('')
+              if (allowCustomValue) onChange(event.target.value)
+              else if (value) onChange('')
             }}
             onKeyDown={(event) => {
               if (event.key === 'Escape') {
@@ -148,6 +159,7 @@ const Combobox = ({
               if (event.key === 'Enter' && open) {
                 event.preventDefault()
                 if (results[activeIndex]) choose(results[activeIndex])
+                else if (allowCustomValue) close()
               }
             }}
           />
@@ -214,7 +226,9 @@ const Combobox = ({
                   Ничего не найдено
                 </p>
                 <p className="mt-1 text-xs leading-4 text-muted">
-                  Измените или очистите запрос
+                  {allowCustomValue
+                    ? 'Можно использовать введённое значение'
+                    : 'Измените или очистите запрос'}
                 </p>
               </li>
             )}

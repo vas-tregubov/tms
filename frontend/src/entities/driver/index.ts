@@ -1,2 +1,7 @@
 export type { Driver } from './model/types'
 export { formatDriverName } from './lib/formatDriverName'
+export {
+  useGetDirectoryDriversQuery,
+  useSaveDirectoryDriverMutation,
+} from './api/directoryApi'
+export type { DriverInput, DriverWrite } from './api/types'

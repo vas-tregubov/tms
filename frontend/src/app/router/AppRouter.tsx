@@ -2,6 +2,7 @@ import { Route, Routes } from 'react-router'
 
 import CreateRoutePage from '@/pages/create-route'
 import CreateTripPage from '@/pages/create-trip'
+import DirectoriesPage from '@/pages/directories'
 import EditRoutePage from '@/pages/edit-route'
 import PlaceholderPage from '@/pages/placeholder'
 import RouteDetailsPage from '@/pages/route-details'
@@ -34,10 +35,7 @@ const AppRouter = () => (
         <Route path="new" element={<CreateTripPage />} />
         <Route path=":tripId" element={<TripDetailsPage />} />
       </Route>
-      <Route
-        path="directories"
-        element={<PlaceholderPage title="Справочники" />}
-      />
+      <Route path="directories" element={<DirectoriesPage />} />
       <Route path="reports" element={<PlaceholderPage title="Отчёты" />} />
       <Route path="settings" element={<PlaceholderPage title="Настройки" />} />
       <Route

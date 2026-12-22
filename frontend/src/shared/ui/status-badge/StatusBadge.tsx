@@ -1,6 +1,12 @@
 import type { ReactNode } from 'react'
 
-type StatusBadgeStatus = 'created' | 'assigned' | 'intransit' | 'completed'
+type StatusBadgeStatus =
+  | 'created'
+  | 'assigned'
+  | 'intransit'
+  | 'completed'
+  | 'available'
+  | 'unavailable'
 
 type StatusBadgeProps = {
   status: StatusBadgeStatus
@@ -12,6 +18,8 @@ const statusClasses = {
   assigned: 'bg-status-assigned-soft',
   intransit: 'bg-status-in-transit-soft',
   completed: 'bg-status-completed-soft',
+  available: 'bg-status-completed-soft',
+  unavailable: 'bg-status-created-soft',
 }
 
 const StatusBadge = ({ status, children }: StatusBadgeProps) => (

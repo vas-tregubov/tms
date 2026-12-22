@@ -16,21 +16,16 @@ tags:
 security:
   - bearerAuth: []
 x-open-decisions:
-  - Route acceptance-window timezone and overnight interpretation remain open. Trip
-    timestamps and date filters use UTC; the frontend sends RFC 3339 UTC timestamps (Z).
-    Adjacent intervals are permitted ([start,end)).
+  - Route acceptance-window timezone and overnight interpretation remain open. Trip timestamps and date filters use UTC; the frontend sends RFC 3339 UTC timestamps (Z). Adjacent intervals are permitted ([start,end)).
   - Manual status transition matrices, same-status requests and status propagation.
   - Exceptional Trip changes after execution begins and completed-document retention.
   - Route release/reassignment and deletion policies beyond conservative conflicts.
-  - Driver/Vehicle eligibility by directory status and compatibility of Route dates/windows
-    with a Trip. All non-deleted Trips reserve their Driver and Vehicle interval, including completed Trips.
+  - Driver/Vehicle eligibility by directory status and compatibility of Route dates/windows with a Trip. All non-deleted Trips reserve their Driver and Vehicle interval, including completed Trips.
   - Vehicle and Logistics Point initial/status-update policies; no exhaustive enums exist.
   - Capacity bounds/volume scale, phone/registration normalization and directory status policies.
   - Dispatcher login identifier, JWT lifetimes, refresh transport/rotation and logout guarantees.
-  - Point IDs are global points.id values; type identifies the category. PointReference retains
-    {type,id}. Existing mock commands still require an HTTP adapter.
-  - Lost-update policy for concurrent general PATCH operations; no version/ETag guarantee is
-    invented.
+  - Point IDs are global points.id values; type identifies the category. PointReference retains {type,id}. Existing mock commands still require an HTTP adapter.
+  - Lost-update policy for concurrent general PATCH operations; no version/ETag guarantee is invented.
 paths:
   /routes:
     get:
@@ -57,7 +52,7 @@ paths:
                 items:
                   - id: 33333333-3333-4333-8333-333333333333
                     number: MR-000123
-                    date: "2026-11-12"
+                    date: 2026-11-12
                     startPoint:
                       type: distribution-center
                       id: 11111111-1111-4111-8111-111111111111
@@ -66,8 +61,8 @@ paths:
                       type: logistics-point
                       id: 22222222-2222-4222-8222-222222222222
                       name: Example Logistics Point
-                    startTime: "09:30"
-                    endTime: "11:00"
+                    startTime: 09:30
+                    endTime: 11:00
                     status: created
                 total: 1
                 page: 1
@@ -84,9 +79,7 @@ paths:
       summary: Create a Route
       operationId: createRoute
       description: >-
-        Initial status: created. Replace example Point UUIDs with existing points.id values
-        of the matching type; unknown references: 400. Times are the endPoint acceptance window; timezone,
-        overnight and point-compatibility rules remain pending.
+        Initial status: created. Replace example Point UUIDs with existing points.id values of the matching type; unknown references: 400. Times are the endPoint acceptance window; timezone, overnight and point-compatibility rules remain pending.
       requestBody:
         required: true
         content:
@@ -94,15 +87,15 @@ paths:
             schema:
               $ref: "#/components/schemas/CreateRouteRequest"
             example:
-              date: "2026-11-12"
+              date: 2026-11-12
               startPoint:
                 type: distribution-center
                 id: 11111111-1111-4111-8111-111111111111
               endPoint:
                 type: logistics-point
                 id: 22222222-2222-4222-8222-222222222222
-              startTime: "09:30"
-              endTime: "11:00"
+              startTime: 09:30
+              endTime: 11:00
               comment: Use the north unloading gate.
       responses:
         "201":
@@ -114,7 +107,7 @@ paths:
               example:
                 id: 33333333-3333-4333-8333-333333333333
                 number: MR-000123
-                date: "2026-11-12"
+                date: 2026-11-12
                 startPoint:
                   type: distribution-center
                   id: 11111111-1111-4111-8111-111111111111
@@ -123,8 +116,8 @@ paths:
                   type: logistics-point
                   id: 22222222-2222-4222-8222-222222222222
                   name: Example Logistics Point
-                startTime: "09:30"
-                endTime: "11:00"
+                startTime: 09:30
+                endTime: 11:00
                 status: created
                 comment: Use the north unloading gate.
           headers:
@@ -160,7 +153,7 @@ paths:
               example:
                 id: 33333333-3333-4333-8333-333333333333
                 number: MR-000123
-                date: "2026-11-12"
+                date: 2026-11-12
                 startPoint:
                   type: distribution-center
                   id: 11111111-1111-4111-8111-111111111111
@@ -169,8 +162,8 @@ paths:
                   type: logistics-point
                   id: 22222222-2222-4222-8222-222222222222
                   name: Example Logistics Point
-                startTime: "09:30"
-                endTime: "11:00"
+                startTime: 09:30
+                endTime: 11:00
                 status: created
                 comment: Use the north unloading gate.
         "400":
@@ -187,9 +180,7 @@ paths:
       summary: Partially update a Route
       operationId: updateRoute
       description: >-
-        Omitted fields are unchanged; comment: null clears. id, number and status are not
-        editable. Completed: 409 ROUTE_COMPLETED. Unapproved assigned/intransit edit
-        effects: 409, no writes.
+        Omitted fields are unchanged; comment: null clears. id, number and status are not editable. Completed: 409 ROUTE_COMPLETED. Unapproved assigned/intransit edit effects: 409, no writes.
       requestBody:
         required: true
         content:
@@ -221,10 +212,7 @@ paths:
       summary: Delete a Route
       operationId: deleteRoute
       description: >-
-        Only unassigned, non-completed Routes with an approved deletion rule. Trip
-        references: 409 RESOURCE_IN_USE. Unapproved deletion/retention: 409
-        BUSINESS_RULE_NOT_APPROVED, no writes. No implicit detachment or Trip status
-        changes.
+        Only unassigned, non-completed Routes with an approved deletion rule. Trip references: 409 RESOURCE_IN_USE. Unapproved deletion/retention: 409 BUSINESS_RULE_NOT_APPROVED, no writes. No implicit detachment or Trip status changes.
       responses:
         "204":
           description: Route deleted under an approved deletion rule. No response body.
@@ -245,8 +233,7 @@ paths:
       summary: List Trips
       operationId: listTrips
       description: >-
-        Search: number, Driver name parts and vehicle.registrationNumber. Order: number DESC,
-        id ASC. No custom sorting.
+        Search: number, Driver name parts and vehicle.registrationNumber. Order: number DESC, id ASC. No custom sorting.
       parameters:
         - $ref: "#/components/parameters/Page"
         - $ref: "#/components/parameters/Limit"
@@ -265,8 +252,8 @@ paths:
                 items:
                   - id: 44444444-4444-4444-8444-444444444444
                     number: TR-000125
-                    startsAt: "2026-11-12T08:00:00Z"
-                    endsAt: "2026-11-12T18:00:00Z"
+                    startsAt: 2026-11-12T08:00:00Z
+                    endsAt: 2026-11-12T18:00:00Z
                     routeCount: 2
                     driver:
                       id: 66666666-6666-4666-8666-666666666666
@@ -292,14 +279,7 @@ paths:
       summary: Create a Trip
       operationId: createTrip
       description: >-
-        Atomically create an assigned Trip with server-generated id/number, an existing
-        Driver/Vehicle and a nonempty ordered Route selection. Duplicate IDs: 400; missing
-        Route: 404; non-created or already-assigned Route: 409 ROUTE_ALREADY_ASSIGNED. Check
-        persisted assignments; concurrent claims cannot both succeed. Assign selected Routes
-        and set them to assigned, or roll back the Trip, relationships and Route status
-        updates. Driver and Vehicle intervals cannot overlap any other non-deleted Trip,
-        including completed Trips; adjacent intervals are allowed. Conflicts return DRIVER_BUSY
-        or VEHICLE_BUSY. Directory-status eligibility and Route-window compatibility remain pending.
+        Atomically create an assigned Trip with server-generated id/number, an existing Driver/Vehicle and a nonempty ordered Route selection. Duplicate IDs: 400; missing Route: 404; non-created or already-assigned Route: 409 ROUTE_ALREADY_ASSIGNED. Check persisted assignments; concurrent claims cannot both succeed. Assign selected Routes and set them to assigned, or roll back the Trip, relationships and Route status updates. Driver and Vehicle intervals cannot overlap any other non-deleted Trip, including completed Trips; adjacent intervals are allowed. Conflicts return DRIVER_BUSY or VEHICLE_BUSY. Directory-status eligibility and Route-window compatibility remain pending.
       requestBody:
         required: true
         content:
@@ -307,8 +287,8 @@ paths:
             schema:
               $ref: "#/components/schemas/CreateTripRequest"
             example:
-              startsAt: "2026-11-12T08:00:00Z"
-              endsAt: "2026-11-12T18:00:00Z"
+              startsAt: 2026-11-12T08:00:00Z
+              endsAt: 2026-11-12T18:00:00Z
               routeIds:
                 - 33333333-3333-4333-8333-333333333333
                 - 55555555-5555-4555-8555-555555555555
@@ -325,12 +305,12 @@ paths:
               example:
                 id: 44444444-4444-4444-8444-444444444444
                 number: TR-000125
-                startsAt: "2026-11-12T08:00:00Z"
-                endsAt: "2026-11-12T18:00:00Z"
+                startsAt: 2026-11-12T08:00:00Z
+                endsAt: 2026-11-12T18:00:00Z
                 routes:
                   - id: 33333333-3333-4333-8333-333333333333
                     number: MR-000123
-                    date: "2026-11-12"
+                    date: 2026-11-12
                     startPoint:
                       type: distribution-center
                       id: 11111111-1111-4111-8111-111111111111
@@ -339,12 +319,12 @@ paths:
                       type: logistics-point
                       id: 22222222-2222-4222-8222-222222222222
                       name: Example Logistics Point
-                    startTime: "09:30"
-                    endTime: "11:00"
+                    startTime: 09:30
+                    endTime: 11:00
                     status: assigned
                   - id: 55555555-5555-4555-8555-555555555555
                     number: MR-000124
-                    date: "2026-11-12"
+                    date: 2026-11-12
                     startPoint:
                       type: distribution-center
                       id: 11111111-1111-4111-8111-111111111111
@@ -353,8 +333,8 @@ paths:
                       type: logistics-point
                       id: 22222222-2222-4222-8222-222222222222
                       name: Example Logistics Point
-                    startTime: "09:30"
-                    endTime: "11:00"
+                    startTime: 09:30
+                    endTime: 11:00
                     status: assigned
                 driver:
                   id: 66666666-6666-4666-8666-666666666666
@@ -362,6 +342,8 @@ paths:
                   lastName: Driver
                   middleName: null
                   phone: "+70000000001"
+                  status: available
+                  code: В-0001
                 vehicle:
                   id: 77777777-7777-4777-8777-777777777777
                   registrationNumber: EXAMPLE-01
@@ -369,6 +351,7 @@ paths:
                   maxWeightKg: 3500
                   maxVolumeM3: 18
                   status: available
+                  code: ТС-0001
                 status: assigned
                 comment: Follow the specified Route order.
           headers:
@@ -406,12 +389,12 @@ paths:
               example:
                 id: 44444444-4444-4444-8444-444444444444
                 number: TR-000125
-                startsAt: "2026-11-12T08:00:00Z"
-                endsAt: "2026-11-12T18:00:00Z"
+                startsAt: 2026-11-12T08:00:00Z
+                endsAt: 2026-11-12T18:00:00Z
                 routes:
                   - id: 33333333-3333-4333-8333-333333333333
                     number: MR-000123
-                    date: "2026-11-12"
+                    date: 2026-11-12
                     startPoint:
                       type: distribution-center
                       id: 11111111-1111-4111-8111-111111111111
@@ -420,12 +403,12 @@ paths:
                       type: logistics-point
                       id: 22222222-2222-4222-8222-222222222222
                       name: Example Logistics Point
-                    startTime: "09:30"
-                    endTime: "11:00"
+                    startTime: 09:30
+                    endTime: 11:00
                     status: assigned
                   - id: 55555555-5555-4555-8555-555555555555
                     number: MR-000124
-                    date: "2026-11-12"
+                    date: 2026-11-12
                     startPoint:
                       type: distribution-center
                       id: 11111111-1111-4111-8111-111111111111
@@ -434,8 +417,8 @@ paths:
                       type: logistics-point
                       id: 22222222-2222-4222-8222-222222222222
                       name: Example Logistics Point
-                    startTime: "09:30"
-                    endTime: "11:00"
+                    startTime: 09:30
+                    endTime: 11:00
                     status: assigned
                 driver:
                   id: 66666666-6666-4666-8666-666666666666
@@ -443,6 +426,8 @@ paths:
                   lastName: Driver
                   middleName: null
                   phone: "+70000000001"
+                  status: available
+                  code: В-0001
                 vehicle:
                   id: 77777777-7777-4777-8777-777777777777
                   registrationNumber: EXAMPLE-01
@@ -450,6 +435,7 @@ paths:
                   maxWeightKg: 3500
                   maxVolumeM3: 18
                   status: available
+                  code: ТС-0001
                 status: assigned
                 comment: Follow the specified Route order.
         "400":
@@ -466,13 +452,7 @@ paths:
       summary: Partially update a Trip
       operationId: updateTrip
       description: >-
-        PATCH may update startsAt, endsAt, driverId, vehicleId, the complete ordered
-        routeIds list, and comment only while status is created or assigned. Omitted fields are retained and
-        comment: null clears the note; an empty PATCH is invalid. Driver and Vehicle
-        overlap constraints and Route single-assignment constraints apply atomically.
-        Removed Routes return to created and newly selected Routes become assigned.
-        Trips in intransit or completed status return 409 TRIP_STARTED without writes.
-        Unknown fields return 400. Exceptional changes after execution begins are out of scope.
+        PATCH may update startsAt, endsAt, driverId, vehicleId, the complete ordered routeIds list, and comment only while status is created or assigned. Omitted fields are retained and comment: null clears the note; an empty PATCH is invalid. Driver and Vehicle overlap constraints and Route single-assignment constraints apply atomically. Removed Routes return to created and newly selected Routes become assigned. Trips in intransit or completed status return 409 TRIP_STARTED without writes. Unknown fields return 400. Exceptional changes after execution begins are out of scope.
       requestBody:
         required: true
         content:
@@ -480,8 +460,8 @@ paths:
             schema:
               $ref: "#/components/schemas/UpdateTripRequest"
             example:
-              startsAt: "2026-12-15T05:00:00Z"
-              endsAt: "2026-12-15T13:00:00Z"
+              startsAt: 2026-12-15T05:00:00Z
+              endsAt: 2026-12-15T13:00:00Z
       responses:
         "200":
           description: Trip after the update.
@@ -506,9 +486,7 @@ paths:
       summary: Delete a Trip
       operationId: deleteTrip
       description: >-
-        Deletion, release and completed-Trip retention remain pending. Unapproved cases: 409
-        BUSINESS_RULE_NOT_APPROVED, no changes to Trip or Routes. Never cascade-delete Routes
-        or infer their replacement statuses. 204 applies only to an approved deletion.
+        Deletion, release and completed-Trip retention remain pending. Unapproved cases: 409 BUSINESS_RULE_NOT_APPROVED, no changes to Trip or Routes. Never cascade-delete Routes or infer their replacement statuses. 204 applies only to an approved deletion.
       responses:
         "204":
           description: Trip deleted under an approved deletion rule. No response body.
@@ -530,8 +508,7 @@ paths:
       summary: List Drivers
       operationId: listDrivers
       description: >-
-        Search: name parts and phone. Order: lastName, firstName, middleName ASC (missing
-        first), id ASC. No custom sorting.
+        Search: public code, name parts and phone. Order: lastName, firstName, middleName ASC (missing first), id ASC. No custom sorting.
       parameters:
         - $ref: "#/components/parameters/Page"
         - $ref: "#/components/parameters/Limit"
@@ -550,6 +527,8 @@ paths:
                     lastName: Driver
                     middleName: null
                     phone: "+70000000001"
+                    status: available
+                    code: В-0001
                 total: 1
                 page: 1
                 limit: 20
@@ -565,8 +544,7 @@ paths:
       summary: Create a Driver
       operationId: createDriver
       description: >-
-        Server-generated IDs; directory data is not inferred from Routes/Trips. Unknown
-        references: 400.
+        Server-generated IDs; directory data is not inferred from Routes/Trips. Unknown references: 400.
       requestBody:
         required: true
         content:
@@ -578,6 +556,7 @@ paths:
               lastName: Driver
               middleName: null
               phone: "+70000000001"
+              status: available
       responses:
         "201":
           description: Driver created.
@@ -591,6 +570,8 @@ paths:
                 lastName: Driver
                 middleName: null
                 phone: "+70000000001"
+                status: available
+                code: В-0001
           headers:
             Location:
               description: URI of the created resource, addressed by technical ID.
@@ -627,6 +608,8 @@ paths:
                 lastName: Driver
                 middleName: null
                 phone: "+70000000001"
+                status: available
+                code: В-0001
         "400":
           $ref: "#/components/responses/BadRequest"
         "401":
@@ -641,8 +624,7 @@ paths:
       summary: Partially update a Driver
       operationId: updateDriver
       description: >-
-        PATCH preserves omitted fields; null is allowed only where nullable. IDs are immutable.
-        Unapproved historical-document effects: 409 BUSINESS_RULE_NOT_APPROVED, no writes.
+        PATCH preserves omitted fields; null is allowed only where nullable. IDs are immutable. Unapproved historical-document effects: 409 BUSINESS_RULE_NOT_APPROVED, no writes.
       requestBody:
         required: true
         content:
@@ -674,9 +656,7 @@ paths:
       summary: Delete a Driver
       operationId: deleteDriver
       description: >-
-        Only unused records may be deleted. Existing Route/Trip references: 409
-        RESOURCE_IN_USE, no writes or cascading deletion. Archival/history policies remain
-        pending.
+        Only unused records may be deleted. Existing Route/Trip references: 409 RESOURCE_IN_USE, no writes or cascading deletion. Archival/history policies remain pending.
       responses:
         "204":
           description: Driver deleted under an approved deletion rule. No response body.
@@ -697,8 +677,7 @@ paths:
       summary: List Vehicles
       operationId: listVehicles
       description: >-
-        Search: registrationNumber and type. Order: registrationNumber ASC, id ASC. No custom
-        sorting.
+        Search: public code, registrationNumber and type. Order: registrationNumber ASC, id ASC. No custom sorting.
       parameters:
         - $ref: "#/components/parameters/Page"
         - $ref: "#/components/parameters/Limit"
@@ -718,6 +697,7 @@ paths:
                     maxWeightKg: 3500
                     maxVolumeM3: 18
                     status: available
+                    code: ТС-0001
                 total: 1
                 page: 1
                 limit: 20
@@ -733,9 +713,7 @@ paths:
       summary: Create a Vehicle
       operationId: createVehicle
       description: >-
-        Server-generated IDs; directory data is not inferred from Routes/Trips. Unknown
-        references: 400. Initial status is server-owned; without an approved policy: 409
-        BUSINESS_RULE_NOT_APPROVED.
+        Server-generated IDs; directory data is not inferred from Routes/Trips. Unknown references: 400. Status is explicitly selected by the dispatcher; no default.
       requestBody:
         required: true
         content:
@@ -747,6 +725,7 @@ paths:
               type: Example van
               maxWeightKg: 3500
               maxVolumeM3: 18
+              status: available
       responses:
         "201":
           description: Vehicle created.
@@ -761,6 +740,7 @@ paths:
                 maxWeightKg: 3500
                 maxVolumeM3: 18
                 status: available
+                code: ТС-0001
           headers:
             Location:
               description: URI of the created resource, addressed by technical ID.
@@ -798,6 +778,7 @@ paths:
                 maxWeightKg: 3500
                 maxVolumeM3: 18
                 status: available
+                code: ТС-0001
         "400":
           $ref: "#/components/responses/BadRequest"
         "401":
@@ -812,8 +793,7 @@ paths:
       summary: Partially update a Vehicle
       operationId: updateVehicle
       description: >-
-        PATCH preserves omitted fields; null is allowed only where nullable. IDs are immutable.
-        Unapproved historical-document effects: 409 BUSINESS_RULE_NOT_APPROVED, no writes.
+        PATCH preserves omitted fields; null is allowed only where nullable. IDs are immutable. Unapproved historical-document effects: 409 BUSINESS_RULE_NOT_APPROVED, no writes.
       requestBody:
         required: true
         content:
@@ -845,9 +825,7 @@ paths:
       summary: Delete a Vehicle
       operationId: deleteVehicle
       description: >-
-        Only unused records may be deleted. Existing Route/Trip references: 409
-        RESOURCE_IN_USE, no writes or cascading deletion. Archival/history policies remain
-        pending.
+        Only unused records may be deleted. Existing Route/Trip references: 409 RESOURCE_IN_USE, no writes or cascading deletion. Archival/history policies remain pending.
       responses:
         "204":
           description: Vehicle deleted under an approved deletion rule. No response body.
@@ -867,7 +845,7 @@ paths:
         - Distribution Centers
       summary: List Distribution Centers
       operationId: listDistributionCenters
-      description: "Search: name and address. Order: name ASC, id ASC. No custom sorting."
+      description: "Search: public code, name, city and address. Order: name ASC, id ASC. No custom sorting."
       parameters:
         - $ref: "#/components/parameters/Page"
         - $ref: "#/components/parameters/Limit"
@@ -886,6 +864,9 @@ paths:
                     address: Example warehouse address
                     latitude: null
                     longitude: null
+                    city: Example city
+                    status: available
+                    code: РЦ-0001
                 total: 1
                 page: 1
                 limit: 20
@@ -901,8 +882,7 @@ paths:
       summary: Create a Distribution Center
       operationId: createDistributionCenter
       description: >-
-        Server-generated IDs; directory data is not inferred from Routes/Trips. Unknown
-        references: 400.
+        Server-generated IDs; directory data is not inferred from Routes/Trips. Unknown references: 400.
       requestBody:
         required: true
         content:
@@ -914,6 +894,8 @@ paths:
               address: Example warehouse address
               latitude: null
               longitude: null
+              city: Example city
+              status: available
       responses:
         "201":
           description: Distribution Center created.
@@ -927,6 +909,9 @@ paths:
                 address: Example warehouse address
                 latitude: null
                 longitude: null
+                city: Example city
+                status: available
+                code: РЦ-0001
           headers:
             Location:
               description: URI of the created resource, addressed by technical ID.
@@ -963,6 +948,9 @@ paths:
                 address: Example warehouse address
                 latitude: null
                 longitude: null
+                city: Example city
+                status: available
+                code: РЦ-0001
         "400":
           $ref: "#/components/responses/BadRequest"
         "401":
@@ -977,8 +965,7 @@ paths:
       summary: Partially update a Distribution Center
       operationId: updateDistributionCenter
       description: >-
-        PATCH preserves omitted fields; null is allowed only where nullable. IDs are immutable.
-        Unapproved historical-document effects: 409 BUSINESS_RULE_NOT_APPROVED, no writes.
+        PATCH preserves omitted fields; null is allowed only where nullable. IDs are immutable. Unapproved historical-document effects: 409 BUSINESS_RULE_NOT_APPROVED, no writes.
       requestBody:
         required: true
         content:
@@ -1010,9 +997,7 @@ paths:
       summary: Delete a Distribution Center
       operationId: deleteDistributionCenter
       description: >-
-        Only unused records may be deleted. Existing Route/Trip references: 409
-        RESOURCE_IN_USE, no writes or cascading deletion. Archival/history policies remain
-        pending.
+        Only unused records may be deleted. Existing Route/Trip references: 409 RESOURCE_IN_USE, no writes or cascading deletion. Archival/history policies remain pending.
       responses:
         "204":
           description: Distribution Center deleted under an approved deletion rule. No response body.
@@ -1032,7 +1017,7 @@ paths:
         - Logistics Points
       summary: List Logistics Points
       operationId: listLogisticsPoints
-      description: "Search: name and address. Order: name ASC, id ASC. No custom sorting."
+      description: "Search: public code, name, city and address. Order: name ASC, id ASC. No custom sorting."
       parameters:
         - $ref: "#/components/parameters/Page"
         - $ref: "#/components/parameters/Limit"
@@ -1052,7 +1037,9 @@ paths:
                     latitude: 55.7558
                     longitude: 37.6173
                     schedule: Daily 08:00-20:00
-                    status: active
+                    status: available
+                    city: Example city
+                    code: ЛТ-0001
                 total: 1
                 page: 1
                 limit: 20
@@ -1068,9 +1055,7 @@ paths:
       summary: Create a Logistics Point
       operationId: createLogisticsPoint
       description: >-
-        Server-generated IDs; directory data is not inferred from Routes/Trips. Unknown
-        references: 400. Initial status is server-owned; without an approved policy: 409
-        BUSINESS_RULE_NOT_APPROVED.
+        Server-generated IDs; directory data is not inferred from Routes/Trips. Unknown references: 400. Status is explicitly selected by the dispatcher; no default.
       requestBody:
         required: true
         content:
@@ -1083,6 +1068,8 @@ paths:
               latitude: 55.7558
               longitude: 37.6173
               schedule: Daily 08:00-20:00
+              city: Example city
+              status: available
       responses:
         "201":
           description: Logistics Point created.
@@ -1097,7 +1084,9 @@ paths:
                 latitude: 55.7558
                 longitude: 37.6173
                 schedule: Daily 08:00-20:00
-                status: active
+                status: available
+                city: Example city
+                code: ЛТ-0001
           headers:
             Location:
               description: URI of the created resource, addressed by technical ID.
@@ -1135,7 +1124,9 @@ paths:
                 latitude: 55.7558
                 longitude: 37.6173
                 schedule: Daily 08:00-20:00
-                status: active
+                status: available
+                city: Example city
+                code: ЛТ-0001
         "400":
           $ref: "#/components/responses/BadRequest"
         "401":
@@ -1150,8 +1141,7 @@ paths:
       summary: Partially update a Logistics Point
       operationId: updateLogisticsPoint
       description: >-
-        PATCH preserves omitted fields; null is allowed only where nullable. IDs are immutable.
-        Unapproved historical-document effects: 409 BUSINESS_RULE_NOT_APPROVED, no writes.
+        PATCH preserves omitted fields; null is allowed only where nullable. IDs are immutable. Unapproved historical-document effects: 409 BUSINESS_RULE_NOT_APPROVED, no writes.
       requestBody:
         required: true
         content:
@@ -1183,9 +1173,7 @@ paths:
       summary: Delete a Logistics Point
       operationId: deleteLogisticsPoint
       description: >-
-        Only unused records may be deleted. Existing Route/Trip references: 409
-        RESOURCE_IN_USE, no writes or cascading deletion. Archival/history policies remain
-        pending.
+        Only unused records may be deleted. Existing Route/Trip references: 409 RESOURCE_IN_USE, no writes or cascading deletion. Archival/history policies remain pending.
       responses:
         "204":
           description: Logistics Point deleted under an approved deletion rule. No response body.
@@ -1208,9 +1196,7 @@ paths:
       summary: List Route status history
       operationId: listRouteStatusHistory
       description: >-
-        Recorded Route status changes, ordered by occurredAt ASC with stable tie order. No
-        history returns an empty page; an unknown Route returns 404. Initial Route creation
-        events are not recorded.
+        Recorded Route status changes, ordered by occurredAt ASC with stable tie order. No history returns an empty page; an unknown Route returns 404. Initial Route creation events are not recorded.
       parameters:
         - $ref: "#/components/parameters/Page"
         - $ref: "#/components/parameters/Limit"
@@ -1238,10 +1224,7 @@ paths:
       summary: Request a Route status change
       operationId: changeRouteStatus
       description: >-
-        Transition, same-status and propagation rules remain pending; enum order is not a
-        transition rule. Unapproved transitions: 409 BUSINESS_RULE_NOT_APPROVED, no writes.
-        Completed Routes cannot change. Approved status changes are atomic;
-        conflicting concurrent transitions return 409.
+        Transition, same-status and propagation rules remain pending; enum order is not a transition rule. Unapproved transitions: 409 BUSINESS_RULE_NOT_APPROVED, no writes. Completed Routes cannot change. Approved status changes are atomic; conflicting concurrent transitions return 409.
       x-contract-status: Transition rules pending approval
       requestBody:
         required: true
@@ -1275,9 +1258,7 @@ paths:
       summary: List Trip status history
       operationId: listTripStatusHistory
       description: >-
-        Recorded Trip status changes, ordered by occurredAt ASC with stable tie order. No
-        history returns an empty page; an unknown Trip returns 404. Trip creation records its
-        initial assigned status.
+        Recorded Trip status changes, ordered by occurredAt ASC with stable tie order. No history returns an empty page; an unknown Trip returns 404. Trip creation records its initial assigned status.
       parameters:
         - $ref: "#/components/parameters/Page"
         - $ref: "#/components/parameters/Limit"
@@ -1305,10 +1286,7 @@ paths:
       summary: Request a Trip status change
       operationId: changeTripStatus
       description: >-
-        Transition, same-status and propagation rules remain pending; enum order is not a
-        transition rule. Unapproved transitions: 409 BUSINESS_RULE_NOT_APPROVED, no writes. Do
-        not derive Trip status from Routes. Approved status changes are atomic, with
-        server timestamps/authors; conflicting concurrent transitions return 409.
+        Transition, same-status and propagation rules remain pending; enum order is not a transition rule. Unapproved transitions: 409 BUSINESS_RULE_NOT_APPROVED, no writes. Do not derive Trip status from Routes. Approved status changes are atomic, with server timestamps/authors; conflicting concurrent transitions return 409.
       x-contract-status: Transition rules pending approval
       requestBody:
         required: true
@@ -1341,10 +1319,7 @@ paths:
       operationId: login
       security: []
       description: >-
-        Dispatcher-only JWT authentication; no registration or role/permission management.
-        Login identifier, refresh delivery, token lifetimes and session policy require approval
-        before implementation. Response covers the access token only. Invalid credentials:
-        generic 401 without account disclosure. Never return or log passwords.
+        Dispatcher-only JWT authentication; no registration or role/permission management. Login identifier, refresh delivery, token lifetimes and session policy require approval before implementation. Response covers the access token only. Invalid credentials: generic 401 without account disclosure. Never return or log passwords.
       x-contract-status: Login identifier and refresh transport pending approval
       requestBody:
         required: true
@@ -1373,9 +1348,7 @@ paths:
       operationId: refresh
       security: []
       description: >-
-        Requires a valid refresh credential, not an access token. security: [] does not mean
-        anonymous access. Refresh transport, credential shape, rotation, reuse and expiration
-        remain pending; finalize before implementation.
+        Requires a valid refresh credential, not an access token. security: [] does not mean anonymous access. Refresh transport, credential shape, rotation, reuse and expiration remain pending; finalize before implementation.
       x-contract-status: "Partial contract: refresh transport and session behavior pending approval"
       responses:
         "200":
@@ -1398,10 +1371,7 @@ paths:
       operationId: logout
       security: []
       description: >-
-        Session/refresh credential, transport and logout behavior remain pending. security: []
-        removes the access-token requirement, not session identification. 204 does not define
-        immediate access-token revocation, all-device or refresh-family revocation, or
-        repeated-call behavior. Finalize before implementation.
+        Session/refresh credential, transport and logout behavior remain pending. security: [] removes the access-token requirement, not session identification. 204 does not define immediate access-token revocation, all-device or refresh-family revocation, or repeated-call behavior. Finalize before implementation.
       x-contract-status: "Partial contract: refresh transport and session behavior pending approval"
       responses:
         "204":
@@ -1530,15 +1500,13 @@ components:
           type: string
           pattern: ^([01][0-9]|2[0-3]):[0-5][0-9]$
           description: >-
-            Acceptance-window start at endPoint, not departure/ETA. Business timezone and
-            overnight semantics remain pending.
+            Acceptance-window start at endPoint, not departure/ETA. Business timezone and overnight semantics remain pending.
           example: "09:30"
         endTime:
           type: string
           pattern: ^([01][0-9]|2[0-3]):[0-5][0-9]$
           description: >-
-            Acceptance-window end at endPoint, not arrival/ETA. No start/end ordering rule is
-            approved.
+            Acceptance-window end at endPoint, not arrival/ETA. No start/end ordering rule is approved.
           example: "09:30"
         comment:
           type: string
@@ -1561,15 +1529,13 @@ components:
           type: string
           pattern: ^([01][0-9]|2[0-3]):[0-5][0-9]$
           description: >-
-            Acceptance-window start at endPoint, not departure/ETA. Business timezone and
-            overnight semantics remain pending.
+            Acceptance-window start at endPoint, not departure/ETA. Business timezone and overnight semantics remain pending.
           example: "09:30"
         endTime:
           type: string
           pattern: ^([01][0-9]|2[0-3]):[0-5][0-9]$
           description: >-
-            Acceptance-window end at endPoint, not arrival/ETA. No start/end ordering rule is
-            approved.
+            Acceptance-window end at endPoint, not arrival/ETA. No start/end ordering rule is approved.
           example: "09:30"
         comment:
           type: string
@@ -1613,15 +1579,13 @@ components:
           type: string
           pattern: ^([01][0-9]|2[0-3]):[0-5][0-9]$
           description: >-
-            Acceptance-window start at endPoint, not departure/ETA. Business timezone and
-            overnight semantics remain pending.
+            Acceptance-window start at endPoint, not departure/ETA. Business timezone and overnight semantics remain pending.
           example: "09:30"
         endTime:
           type: string
           pattern: ^([01][0-9]|2[0-3]):[0-5][0-9]$
           description: >-
-            Acceptance-window end at endPoint, not arrival/ETA. No start/end ordering rule is
-            approved.
+            Acceptance-window end at endPoint, not arrival/ETA. No start/end ordering rule is approved.
           example: "09:30"
         status:
           $ref: "#/components/schemas/RouteStatus"
@@ -1662,15 +1626,13 @@ components:
           type: string
           pattern: ^([01][0-9]|2[0-3]):[0-5][0-9]$
           description: >-
-            Acceptance-window start at endPoint, not departure/ETA. Business timezone and
-            overnight semantics remain pending.
+            Acceptance-window start at endPoint, not departure/ETA. Business timezone and overnight semantics remain pending.
           example: "09:30"
         endTime:
           type: string
           pattern: ^([01][0-9]|2[0-3]):[0-5][0-9]$
           description: >-
-            Acceptance-window end at endPoint, not arrival/ETA. No start/end ordering rule is
-            approved.
+            Acceptance-window end at endPoint, not arrival/ETA. No start/end ordering rule is approved.
           example: "09:30"
         status:
           $ref: "#/components/schemas/RouteStatus"
@@ -1792,8 +1754,7 @@ components:
             format: uuid
             minLength: 1
           description: >-
-            Ordered Route IDs. On creation, every Route must exist, be created and be
-            unassigned. This list describes Trip creation only.
+            Ordered Route IDs. On creation, every Route must exist, be created and be unassigned. This list describes Trip creation only.
         driverId:
           type: string
           format: uuid
@@ -1809,10 +1770,7 @@ components:
     UpdateTripRequest:
       type: object
       description: >-
-        While status is created or assigned, any supplied scheduling, resource, ordered membership,
-        or comment fields are applied atomically. Omission retains; null clears comment.
-        Resource overlap and Route assignment conflicts return 409 without partial writes.
-        Trips in intransit or completed status return 409 TRIP_STARTED. Unknown fields return 400.
+        While status is created or assigned, any supplied scheduling, resource, ordered membership, or comment fields are applied atomically. Omission retains; null clears comment. Resource overlap and Route assignment conflicts return 409 without partial writes. Trips in intransit or completed status return 409 TRIP_STARTED. Unknown fields return 400.
       additionalProperties: false
       properties:
         startsAt:
@@ -1836,10 +1794,7 @@ components:
             format: uuid
             minLength: 1
           description: >-
-            Replaces the complete ordered Route sequence atomically. Every added Route must
-            exist, be created and be unassigned; Routes already assigned to this Trip may be
-            retained and reordered. Removed Routes return to created and added Routes become
-            assigned. Duplicate IDs are invalid. An empty list is invalid.
+            Replaces the complete ordered Route sequence atomically. Every added Route must exist, be created and be unassigned; Routes already assigned to this Trip may be retained and reordered. Removed Routes return to created and added Routes become assigned. Duplicate IDs are invalid. An empty list is invalid.
         driverId:
           type: string
           format: uuid
@@ -2026,6 +1981,12 @@ components:
           minimum: 1
           maximum: 100
 
+    DirectoryStatus:
+      type: string
+      enum: [available, unavailable]
+      description: >-
+        Dispatcher-selected availability, required on creation with no default and editable via PATCH. Unavailable records remain visible. Booking, assignment and availability-change effects are separate policies; existing resource-overlap checks are unchanged.
+
     # Drivers
     CreateDriverRequest:
       type: object
@@ -2034,7 +1995,10 @@ components:
         - firstName
         - lastName
         - phone
+        - status
       properties:
+        status:
+          $ref: "#/components/schemas/DirectoryStatus"
         firstName:
           type: string
           minLength: 1
@@ -2054,6 +2018,8 @@ components:
       description: PATCH omission retains; null is allowed only where nullable.
       additionalProperties: false
       properties:
+        status:
+          $ref: "#/components/schemas/DirectoryStatus"
         firstName:
           type: string
           minLength: 1
@@ -2102,7 +2068,17 @@ components:
         - lastName
         - middleName
         - phone
+        - code
+        - status
       properties:
+        code:
+          type: string
+          readOnly: true
+          pattern: "^В-[0-9]{4,}$"
+          example: В-0001
+          description: Server-generated immutable public code; independent from UUID.
+        status:
+          $ref: "#/components/schemas/DirectoryStatus"
         id:
           type: string
           minLength: 1
@@ -2156,7 +2132,10 @@ components:
         - type
         - maxWeightKg
         - maxVolumeM3
+        - status
       properties:
+        status:
+          $ref: "#/components/schemas/DirectoryStatus"
         registrationNumber:
           type: string
           description: Normalization and uniqueness rules remain pending.
@@ -2170,14 +2149,11 @@ components:
         maxVolumeM3:
           type: number
           description: Cubic metres; bounds and scale remain pending.
-      description: >-
-        Server-owned initial status. Without an approved initial-status policy: 409
-        BUSINESS_RULE_NOT_APPROVED, no record created.
+      description: Status is required and explicitly selected by the dispatcher; no default.
     UpdateVehicleRequest:
       type: object
       description: >-
-        PATCH omission retains; null is allowed only where nullable. Unapproved status changes:
-        409 BUSINESS_RULE_NOT_APPROVED.
+        PATCH omission retains; null is allowed only where nullable. Status may be changed explicitly.
       additionalProperties: false
       properties:
         registrationNumber:
@@ -2194,9 +2170,7 @@ components:
           type: number
           description: Cubic metres; bounds and scale remain pending.
         status:
-          type: string
-          description: Not a booking-availability indicator; initial/update policies remain pending.
-          example: available
+          $ref: "#/components/schemas/DirectoryStatus"
       minProperties: 1
     VehicleSummary:
       type: object
@@ -2222,7 +2196,14 @@ components:
         - maxWeightKg
         - maxVolumeM3
         - status
+        - code
       properties:
+        code:
+          type: string
+          readOnly: true
+          pattern: "^ТС-[0-9]{4,}$"
+          example: ТС-0001
+          description: Server-generated immutable public code; independent from UUID.
         id:
           type: string
           minLength: 1
@@ -2242,10 +2223,7 @@ components:
           type: number
           description: Cubic metres; bounds and scale remain pending.
         status:
-          type: string
-          description: Not a booking-availability indicator; initial/update policies remain pending.
-          example: available
-          readOnly: true
+          $ref: "#/components/schemas/DirectoryStatus"
     VehicleListResponse:
       type: object
       additionalProperties: false
@@ -2278,7 +2256,16 @@ components:
       required:
         - name
         - address
+        - city
+        - status
       properties:
+        city:
+          type: string
+          minLength: 1
+          pattern: "\\S"
+          description: City as nonblank free text; no city directory or address inference.
+        status:
+          $ref: "#/components/schemas/DirectoryStatus"
         name:
           type: string
           minLength: 1
@@ -2323,6 +2310,13 @@ components:
       description: PATCH omission retains; null is allowed only where nullable.
       additionalProperties: false
       properties:
+        city:
+          type: string
+          minLength: 1
+          pattern: "\\S"
+          description: City as nonblank free text; no city directory or address inference.
+        status:
+          $ref: "#/components/schemas/DirectoryStatus"
         name:
           type: string
           minLength: 1
@@ -2372,7 +2366,23 @@ components:
         - address
         - latitude
         - longitude
+        - code
+        - city
+        - status
       properties:
+        code:
+          type: string
+          readOnly: true
+          pattern: "^РЦ-[0-9]{4,}$"
+          example: РЦ-0001
+          description: Server-generated immutable public code; independent from UUID.
+        city:
+          type: string
+          minLength: 1
+          pattern: "\\S"
+          description: City as nonblank free text; no city directory or address inference.
+        status:
+          $ref: "#/components/schemas/DirectoryStatus"
         id:
           type: string
           minLength: 1
@@ -2446,7 +2456,16 @@ components:
         - name
         - address
         - schedule
+        - city
+        - status
       properties:
+        city:
+          type: string
+          minLength: 1
+          pattern: "\\S"
+          description: City as nonblank free text; no city directory or address inference.
+        status:
+          $ref: "#/components/schemas/DirectoryStatus"
         name:
           type: string
           minLength: 1
@@ -2468,9 +2487,7 @@ components:
           minimum: -180
           maximum: 180
           description: Paired with latitude; a null pair clears coordinates.
-      description: >-
-        Server-owned initial status. Without an approved initial-status policy: 409
-        BUSINESS_RULE_NOT_APPROVED, no record created.
+      description: Status is required and explicitly selected by the dispatcher; no default.
       oneOf:
         - required: [latitude, longitude]
           properties:
@@ -2495,10 +2512,14 @@ components:
     UpdateLogisticsPointRequest:
       type: object
       description: >-
-        PATCH omission retains; null is allowed only where nullable. Unapproved status changes:
-        409 BUSINESS_RULE_NOT_APPROVED.
+        PATCH omission retains; null is allowed only where nullable. Status may be changed explicitly.
       additionalProperties: false
       properties:
+        city:
+          type: string
+          minLength: 1
+          pattern: "\\S"
+          description: City as nonblank free text; no city directory or address inference.
         name:
           type: string
           minLength: 1
@@ -2509,9 +2530,7 @@ components:
           type: string
           description: Free text, not a machine-readable schedule or timezone.
         status:
-          type: string
-          description: Initial/update policies remain pending.
-          example: active
+          $ref: "#/components/schemas/DirectoryStatus"
         latitude:
           type: number
           nullable: true
@@ -2557,7 +2576,20 @@ components:
         - longitude
         - schedule
         - status
+        - code
+        - city
       properties:
+        code:
+          type: string
+          readOnly: true
+          pattern: "^ЛТ-[0-9]{4,}$"
+          example: ЛТ-0001
+          description: Server-generated immutable public code; independent from UUID.
+        city:
+          type: string
+          minLength: 1
+          pattern: "\\S"
+          description: City as nonblank free text; no city directory or address inference.
         id:
           type: string
           minLength: 1
@@ -2573,10 +2605,7 @@ components:
           type: string
           description: Free text, not a machine-readable schedule or timezone.
         status:
-          type: string
-          description: Initial/update policies remain pending.
-          example: active
-          readOnly: true
+          $ref: "#/components/schemas/DirectoryStatus"
         latitude:
           type: number
           nullable: true
@@ -2641,8 +2670,7 @@ components:
     PointReference:
       type: object
       description: >-
-        Global points.id with its matching category. PATCH replaces the whole reference; names
-        and addresses are not accepted.
+        Global points.id with its matching category. PATCH replaces the whole reference; names and addresses are not accepted.
       additionalProperties: false
       required:
         - type

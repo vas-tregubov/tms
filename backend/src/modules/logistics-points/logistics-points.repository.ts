@@ -1,6 +1,7 @@
 import { Injectable } from '@nestjs/common';
 import { DataSource } from 'typeorm';
 
+import type { DirectoryStatus } from '../../shared/domain/directory-status';
 import { PointEntity } from '../points/point.entity';
 import { LogisticsPointEntity } from './logistics-point.entity';
 
@@ -10,11 +11,12 @@ export class LogisticsPointsRepository {
 
   create(input: {
     name: string;
+    city: string;
     address: string;
     latitude?: number | null;
     longitude?: number | null;
     schedule: string;
-    status: string;
+    status: DirectoryStatus;
   }): Promise<LogisticsPointEntity> {
     return this.dataSource.transaction(async (manager) => {
       const point = await manager.getRepository(PointEntity).save({
@@ -23,6 +25,7 @@ export class LogisticsPointsRepository {
       return manager.getRepository(LogisticsPointEntity).save({
         id: point.id,
         name: input.name,
+        city: input.city,
         address: input.address,
         latitude: input.latitude ?? null,
         longitude: input.longitude ?? null,

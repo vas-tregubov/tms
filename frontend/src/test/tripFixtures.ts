@@ -32,6 +32,8 @@ export const tripResponse: TripResponse = {
   endsAt: '2026-12-12T06:00:00Z',
   status: 'assigned',
   driver: {
+    status: 'available',
+    code: 'В-0001',
     id: '00000000-0000-4000-8000-000000000200',
     firstName: 'Иван',
     lastName: 'Петров',
@@ -39,6 +41,7 @@ export const tripResponse: TripResponse = {
     phone: '+70000000001',
   },
   vehicle: {
+    code: 'ТС-0001',
     id: '00000000-0000-4000-8000-000000000300',
     registrationNumber: 'TEST-1',
     type: 'Van',

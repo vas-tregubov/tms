@@ -2,9 +2,12 @@
 
 ## Distribution Center
 
-- `id`: string
+- `id`: string (internal UUID, unchanged)
+- `code`: string (server-generated, immutable public code)
 - `name`: string
+- `city`: string (required nonblank free text)
 - `address`: string
+- `status`: DirectoryStatus
 - `latitude`: number (optional; paired with longitude)
 - `longitude`: number (optional; paired with latitude)
 
@@ -16,13 +19,15 @@ open; no geocoding or real-address validation is implied.
 
 ## Logistics Point
 
-- `id`: string
+- `id`: string (internal UUID, unchanged)
+- `code`: string (server-generated, immutable public code)
 - `name`: string
+- `city`: string (required nonblank free text)
 - `address`: string
 - `latitude`: number (optional; paired with longitude)
 - `longitude`: number (optional; paired with latitude)
 - `schedule`: string
-- `status`: string
+- `status`: DirectoryStatus
 
 ## Trip
 
@@ -58,11 +63,13 @@ These values are independent; neither is derived from the other.
 
 ## Driver
 
-- `id`: string
+- `id`: string (internal UUID, unchanged)
+- `code`: string (server-generated, immutable public code)
 - `firstName`: string
 - `lastName`: string
 - `middleName`: string (optional)
 - `phone`: string
+- `status`: DirectoryStatus
 
 Names are not unique. Do not store a duplicate `fullName`; format the name for the
 UI from its parts. API responses include `middleName: null` when absent; PATCH
@@ -72,16 +79,45 @@ Phone numbers may be shared by multiple Drivers; phone canonicalization remains 
 
 ## Vehicle
 
-- `id`: string
+- `id`: string (internal UUID, unchanged)
+- `code`: string (server-generated, immutable public code)
 - `registrationNumber`: string
 - `type`: string
 - `maxWeightKg`: integer (kilograms)
 - `maxVolumeM3`: number (cubic metres; fractions allowed)
-- `status`: string
+- `status`: DirectoryStatus
 
 Vehicle capacity units are fixed; bounds, volume scale and registration
-normalization remain open. Vehicle and Logistics Point statuses remain strings;
-`available` and `active` in fixtures are not exhaustive enums.
+normalization remain open. Directory availability is defined below; it does not represent booking availability.
+
+## Directory Public Codes and Availability
+
+All four directories retain internal UUID identities and references. Public codes use
+independent PostgreSQL sequences: Distribution Center `РЦ-0001`, Logistics Point
+`ЛТ-0001`, Driver `В-0001`, Vehicle `ТС-0001`. Four digits are a minimum: after
+`9999` the numeric part grows without truncation. Codes are unique within each
+directory, including archived records. They are generated on the server, immutable
+through the API, never renumbered or reused, and may contain gaps after failed or
+concurrent transactions. Directory list search includes the public code.
+
+`DirectoryStatus` is exactly `available` (Доступен) or `unavailable` (Недоступен).
+Creation requires an explicit dispatcher-selected status; there is no default.
+PATCH may explicitly change it; omission preserves it and null is invalid.
+Unavailable records remain visible in directory lists. Existing archival behavior
+is unchanged and is independent from availability.
+
+Both point directory cities are required nonblank text. No city table, geocoding
+or city extraction from an existing address is implied. Names, addresses,
+coordinates and Logistics Point schedules retain their existing semantics.
+
+Availability eligibility, changes to assigned resources, reassignment, cancellation
+and dispatcher notifications require a separate research task. This change adds
+no availability restrictions to existing Route/Trip assignment logic and does not
+replace or release Driver/Vehicle interval reservations.
+
+The directory model migration applies only to empty directory tables, including
+archived records. It refuses to modify populated directories in either direction.
+No city/status backfill or automatic conversion of existing records is performed.
 
 ## Route and Trip Statuses
 

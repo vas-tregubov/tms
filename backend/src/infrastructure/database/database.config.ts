@@ -60,6 +60,9 @@ export const readDatabaseOptions = (
 export const createDatabaseOptions = (
   environment: NodeJS.ProcessEnv = process.env,
 ): DataSourceOptions => {
+  if (environment.DB_NAME?.trim() === 'tms_test') {
+    return readDatabaseOptions(environment);
+  }
   // Source and compiled infrastructure/database resolve to backend/.env.
   const envFile = resolve(__dirname, '..', '..', '..', '.env');
   const localEnvironment = existsSync(envFile)

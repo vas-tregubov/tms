@@ -54,14 +54,33 @@ describe('database configuration', () => {
         'DB_HOST=localhost\nDB_PORT=5432\nDB_USER=test_user\nDB_NAME=tms_dev\n',
       );
     const before = process.env.DB_NAME;
-    expect(createDatabaseOptions({ DB_NAME: 'tms_test' })).toMatchObject({
-      database: 'tms_test',
+    expect(createDatabaseOptions({ DB_NAME: 'tms_dev' })).toMatchObject({
+      database: 'tms_dev',
       host: 'localhost',
       port: 5432,
       username: 'test_user',
     });
     expect(process.env.DB_NAME).toBe(before);
   });
+
+  it('does not access local credentials for explicit test configuration', () => {
+    expect(createDatabaseOptions(environment)).toMatchObject({
+      database: 'tms_test',
+    });
+    expect(existsSync).not.toHaveBeenCalled();
+    expect(readFileSync).not.toHaveBeenCalled();
+  });
+
+  it.each(['DB_HOST', 'DB_PORT', 'DB_USER'])(
+    'rejects incomplete test configuration without reading local credentials (%s)',
+    (name) => {
+      expect(() =>
+        createDatabaseOptions({ ...environment, [name]: '' }),
+      ).toThrow();
+      expect(existsSync).not.toHaveBeenCalled();
+      expect(readFileSync).not.toHaveBeenCalled();
+    },
+  );
 
   it('uses supplied settings when the local env file is absent', () => {
     jest.mocked(existsSync).mockReturnValue(false);

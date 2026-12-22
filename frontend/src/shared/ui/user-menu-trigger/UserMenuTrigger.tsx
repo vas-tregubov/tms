@@ -144,6 +144,13 @@ const UserMenuTrigger = ({
           role="menu"
           aria-labelledby={`${id}-trigger`}
           className="absolute top-full right-0 z-50 mt-1 w-[248px] max-w-[calc(100vw-2rem)] rounded-control border border-border bg-surface p-1 text-foreground shadow-card"
+          onMouseDown={(event) => {
+            if (
+              !(event.target instanceof Element) ||
+              !event.target.closest('[role="menuitem"]')
+            )
+              event.preventDefault()
+          }}
           onKeyDown={(event) => {
             if (event.key === 'Tab') {
               close(true)
@@ -176,7 +183,6 @@ const UserMenuTrigger = ({
         >
           <div
             role="presentation"
-            onMouseDown={(event) => event.preventDefault()}
             className="flex items-center gap-2 px-3 py-2"
           >
             {user}

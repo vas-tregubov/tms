@@ -119,7 +119,7 @@ test('keeps Routes filters through Details, breadcrumbs and browser Back', async
   ).toBeVisible()
 })
 
-test('preserves user menu focus on informational clicks and supports native keyboard navigation', async ({
+test('preserves user menu focus on noninteractive clicks and supports native keyboard navigation', async ({
   page,
 }) => {
   await page.route('**/api/routes?*', (route) =>
@@ -148,6 +148,35 @@ test('preserves user menu focus on informational clicks and supports native keyb
   await expect(logout).toBeFocused()
   await page.keyboard.press('ArrowDown')
   await expect(edit).toBeFocused()
+  const bounds = await menu.boundingBox()
+  if (!bounds) throw new Error('Menu is not visible')
+  for (const position of [
+    { x: bounds.width / 2, y: 2 },
+    { x: bounds.width / 2, y: bounds.height - 2 },
+    { x: 2, y: bounds.height / 2 },
+    { x: bounds.width - 2, y: bounds.height / 2 },
+  ]) {
+    await menu.click({ position })
+    await expect(edit).toBeFocused()
+    await page.keyboard.press('ArrowDown')
+    await expect(logout).toBeFocused()
+    await menu.click({ position })
+    await expect(logout).toBeFocused()
+    await page.keyboard.press('ArrowUp')
+    await expect(edit).toBeFocused()
+  }
+  await menu.getByRole('separator').click({ position: { x: 1, y: 0 } })
+  await expect(edit).toBeFocused()
+  await page.keyboard.press('ArrowDown')
+  await expect(logout).toBeFocused()
+  await menu.getByRole('separator').click({ position: { x: 1, y: 0 } })
+  await expect(logout).toBeFocused()
+  await page.keyboard.press('ArrowUp')
+  await expect(edit).toBeFocused()
+  await menu.getByText('АП', { exact: true }).click()
+  await expect(edit).toBeFocused()
+  await page.keyboard.press('ArrowDown')
+  await expect(logout).toBeFocused()
   await page.keyboard.press('End')
   await expect(logout).toBeFocused()
   await page.keyboard.press('Home')
@@ -182,4 +211,18 @@ test('preserves user menu focus on informational clicks and supports native keyb
   await page.keyboard.press('Enter')
   await expect(menu).toHaveCount(0)
   await expect(trigger).toBeFocused()
+
+  await trigger.click()
+  await edit.locator('svg').click()
+  await expect(menu).toHaveCount(0)
+  await expect(trigger).toBeFocused()
+  await trigger.click()
+  await logout.getByText('Выйти', { exact: true }).click()
+  await expect(menu).toHaveCount(0)
+  await expect(trigger).toBeFocused()
+  await trigger.click()
+  const outside = page.getByRole('button', { name: 'Уведомления', exact: true })
+  await outside.click()
+  await expect(menu).toHaveCount(0)
+  await expect(outside).toBeFocused()
 })

@@ -176,6 +176,7 @@ const UserMenuTrigger = ({
         >
           <div
             role="presentation"
+            onMouseDown={(event) => event.preventDefault()}
             className="flex items-center gap-2 px-3 py-2"
           >
             {user}

@@ -91,10 +91,7 @@ export const Interactive: Story = {
     await expect(trigger).toHaveFocus()
     await userEvent.keyboard(' ')
     await expect(trigger).toHaveAttribute('aria-expanded', 'true')
-    await userEvent.tab()
-    await expect(
-      canvas.getByRole('button', { name: 'Следующий элемент' }),
-    ).toHaveFocus()
+    await userEvent.keyboard('{Escape}')
     await userEvent.click(trigger)
     await userEvent.click(trigger)
     await expect(trigger).toHaveAttribute('aria-expanded', 'false')

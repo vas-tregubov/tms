@@ -118,3 +118,68 @@ test('keeps Routes filters through Details, breadcrumbs and browser Back', async
     table.getByRole('link', { name: 'MR-000123', exact: true }),
   ).toBeVisible()
 })
+
+test('preserves user menu focus on informational clicks and supports native keyboard navigation', async ({
+  page,
+}) => {
+  await page.route('**/api/routes?*', (route) =>
+    route.fulfill({ json: { items: [], total: 0, page: 1, limit: 5 } }),
+  )
+  await page.goto('/routes')
+  const trigger = page
+    .getByRole('banner')
+    .getByRole('button', { name: /Алексей Петров/ })
+  const edit = page.getByRole('menuitem', { name: 'Редактировать профиль' })
+  const logout = page.getByRole('menuitem', { name: 'Выйти' })
+  const menu = page.getByRole('menu')
+
+  await trigger.focus()
+  await page.keyboard.press('ArrowDown')
+  await expect(edit).toBeFocused()
+  await menu.getByText('Алексей Петров', { exact: true }).click()
+  await expect(edit).toBeFocused()
+  await page.keyboard.press('ArrowDown')
+  await expect(logout).toBeFocused()
+  await menu.getByText('Диспетчер', { exact: true }).click()
+  await expect(logout).toBeFocused()
+  await page.keyboard.press('ArrowUp')
+  await expect(edit).toBeFocused()
+  await page.keyboard.press('ArrowUp')
+  await expect(logout).toBeFocused()
+  await page.keyboard.press('ArrowDown')
+  await expect(edit).toBeFocused()
+  await page.keyboard.press('End')
+  await expect(logout).toBeFocused()
+  await page.keyboard.press('Home')
+  await expect(edit).toBeFocused()
+  await page.keyboard.press('Escape')
+  await expect(menu).toHaveCount(0)
+  await expect(trigger).toBeFocused()
+
+  await page.keyboard.press('ArrowDown')
+  await expect(edit).toBeFocused()
+  await page.keyboard.press('Tab')
+  await expect(menu).toHaveCount(0)
+  await expect(
+    page
+      .getByRole('navigation', { name: 'Основная навигация' })
+      .getByRole('link')
+      .first(),
+  ).toBeFocused()
+
+  await trigger.focus()
+  await page.keyboard.press('ArrowUp')
+  await expect(logout).toBeFocused()
+  await page.keyboard.press('Shift+Tab')
+  await expect(menu).toHaveCount(0)
+  await expect(
+    page.getByRole('button', { name: 'Уведомления', exact: true }),
+  ).toBeFocused()
+
+  await trigger.focus()
+  await page.keyboard.press('Enter')
+  await expect(edit).toBeFocused()
+  await page.keyboard.press('Enter')
+  await expect(menu).toHaveCount(0)
+  await expect(trigger).toBeFocused()
+})

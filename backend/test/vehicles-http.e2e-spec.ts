@@ -18,6 +18,7 @@ import { CreateStatusHistory1798934400000 } from '../src/infrastructure/database
 import { EnsureStatusHistoryChecks1799020800000 } from '../src/infrastructure/database/migrations/1799020800000-EnsureStatusHistoryChecks';
 import { UpdateDirectoryModel1799107200000 } from '../src/infrastructure/database/migrations/1799107200000-UpdateDirectoryModel';
 import { EnforceVehicleConstraints1799280000000 } from '../src/infrastructure/database/migrations/1799280000000-EnforceVehicleConstraints';
+import { NormalizeVehicleRegistration1799366400000 } from '../src/infrastructure/database/migrations/1799366400000-NormalizeVehicleRegistration';
 import { DistributionCentersRepository } from '../src/modules/distribution-centers/distribution-centers.repository';
 import { DriverEntity } from '../src/modules/drivers/driver.entity';
 import { VehicleEntity } from '../src/modules/vehicles/vehicle.entity';
@@ -57,6 +58,7 @@ describe('Vehicles HTTP API (PostgreSQL)', () => {
         EnsureStatusHistoryChecks1799020800000,
         UpdateDirectoryModel1799107200000,
         EnforceVehicleConstraints1799280000000,
+        NormalizeVehicleRegistration1799366400000,
       ],
     });
     await source.initialize();
@@ -104,6 +106,7 @@ describe('Vehicles HTTP API (PostgreSQL)', () => {
 
   it('migrates existing data safely, rejects invalid legacy data and supports rollback', async () => {
     await source.undoLastMigration();
+    await source.undoLastMigration();
     const repository = source.getRepository(VehicleEntity);
     const legacy = await repository.save({
       ...vehicleInput,
@@ -134,12 +137,89 @@ describe('Vehicles HTTP API (PostgreSQL)', () => {
       repository.update(legacy.id, { maxWeightKg: -1 }),
     ).rejects.toMatchObject({ driverError: { code: '23514' } });
     await source.undoLastMigration();
+    await source.undoLastMigration();
     await repository.update(legacy.id, { maxVolumeM3: -1 });
     await expect(source.runMigrations()).rejects.toThrow(
       'nonnegative capacities',
     );
     await repository.update(legacy.id, { maxVolumeM3: 0 });
     await source.runMigrations();
+  });
+
+  it('normalizes legacy numbers and stops before changing duplicate or blank records', async () => {
+    await source.undoLastMigration();
+    const repository = source.getRepository(VehicleEntity);
+    const first = await repository.save({
+      ...vehicleInput,
+      registrationNumber: '  Migration-ABC\t\u00a0',
+    });
+    const duplicate = await repository.save({
+      ...vehicleInput,
+      registrationNumber: 'migration-abc',
+    });
+    await expect(source.runMigrations()).rejects.toThrow(
+      'duplicate active numbers',
+    );
+    expect(
+      (await repository.findOneByOrFail({ id: first.id })).registrationNumber,
+    ).toBe('  Migration-ABC\t\u00a0');
+    await repository.update(duplicate.id, { archivedAt: new Date() });
+    const blank = await repository.save({
+      ...vehicleInput,
+      registrationNumber: '\t\u00a0',
+    });
+    await expect(source.runMigrations()).rejects.toThrow('nonblank numbers');
+    await repository.delete(blank.id);
+    await source.runMigrations();
+    expect(
+      (await repository.findOneByOrFail({ id: first.id })).registrationNumber,
+    ).toBe('Migration-ABC');
+    expect(
+      (await repository.findOneByOrFail({ id: duplicate.id }))
+        .registrationNumber,
+    ).toBe('migration-abc');
+    await expect(
+      repository.update(first.id, { registrationNumber: ' spaced ' }),
+    ).rejects.toMatchObject({ driverError: { code: '23514' } });
+  });
+
+  it('trims registration on POST and PATCH and rejects padded case variants', async () => {
+    const vehicle = await createVehicle({
+      registrationNumber: ' \tABC\u00a0\ufeff',
+    });
+    expect(vehicle.registrationNumber).toBe('ABC');
+    expect(
+      (
+        await source
+          .getRepository(VehicleEntity)
+          .findOneByOrFail({ id: vehicle.id })
+      ).registrationNumber,
+    ).toBe('ABC');
+    await api()
+      .post('/api/vehicles')
+      .send({ ...vehicleInput, registrationNumber: ' abc ' })
+      .expect(409);
+    const other = await createVehicle();
+    await api()
+      .patch(vehiclePath(other.id))
+      .send({ registrationNumber: '\tabc ' })
+      .expect(409);
+    await api().get(vehiclePath(other.id)).expect(200, other);
+    await api()
+      .patch(vehiclePath(other.id))
+      .send({ registrationNumber: '  Trimmed-PATCH\n' })
+      .expect(200, { ...other, registrationNumber: 'Trimmed-PATCH' });
+    await api()
+      .get(vehiclePath(other.id))
+      .expect(200, { ...other, registrationNumber: 'Trimmed-PATCH' });
+    const results = await Promise.all(
+      [' Padded-Race ', '\tpadded-race\n'].map((registrationNumber) =>
+        api()
+          .post('/api/vehicles')
+          .send({ ...vehicleInput, registrationNumber }),
+      ),
+    );
+    expect(results.map((result) => result.status).sort()).toEqual([201, 409]);
   });
 
   it('creates, reads and lists persisted vehicles with server-generated identifiers', async () => {

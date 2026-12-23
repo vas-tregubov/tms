@@ -100,7 +100,7 @@ from the individual name fields.
 - `status`: DirectoryStatus
 
 Vehicle registration numbers are case-insensitively unique among non-archived records
-and stored as supplied. Whitespace is preserved. Status is required on creation
+and stored with leading and trailing whitespace removed. Status is required on creation
 and may change explicitly between `available` and `unavailable`, including for
 assigned vehicles. Vehicle edits are allowed for all Trip statuses. Trip details
 show current vehicle values.

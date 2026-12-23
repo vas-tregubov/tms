@@ -47,9 +47,13 @@ export class VehiclesRepository {
     maxVolumeM3,
     status,
   }: VehicleFields) {
-    return this.source
-      .getRepository(VehicleEntity)
-      .save({ registrationNumber, type, maxWeightKg, maxVolumeM3, status });
+    return this.source.getRepository(VehicleEntity).save({
+      registrationNumber: registrationNumber.trim(),
+      type,
+      maxWeightKg,
+      maxVolumeM3,
+      status,
+    });
   }
 
   async update(
@@ -66,7 +70,13 @@ export class VehiclesRepository {
       .getRepository(VehicleEntity)
       .createQueryBuilder()
       .update()
-      .set({ registrationNumber, type, maxWeightKg, maxVolumeM3, status })
+      .set({
+        registrationNumber: registrationNumber?.trim(),
+        type,
+        maxWeightKg,
+        maxVolumeM3,
+        status,
+      })
       .where({ id, archivedAt: IsNull() })
       .returning(
         'id, code, registration_number AS "registrationNumber", type, max_weight_kg AS "maxWeightKg", max_volume_m3 AS "maxVolumeM3", status',

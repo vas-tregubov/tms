@@ -160,6 +160,10 @@ application writes; direct SQL/ORM writes bypass normalization and validation.
 
 Vehicle capacities are nonnegative. Weight uses PostgreSQL `integer` (up to
 2147483647 kg). Volume uses finite `numeric`, including fractional values.
-The active registration index uses `lower(registration_number)` without trimming.
+Registration numbers are trimmed before persistence, including existing archived records.
+A database CHECK enforces trimmed nonblank numbers. The active registration index
+uses `lower(registration_number)`. The normalization migration refuses blank numbers
+or active duplicates after trimming and case folding before changing any rows.
+Rollback removes the CHECK but cannot restore removed whitespace.
 The vehicle constraints migration stops on existing negative capacities or
 case-insensitive active registration duplicates, leaving records unchanged.

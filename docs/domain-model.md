@@ -59,6 +59,23 @@ Trip `number` is its independent business/display number, for example `TR-000123
 `number` is the business/display number shown in the UI, for example `MR-000123`.
 These values are independent; neither is derived from the other.
 
+## User
+
+- `id`: string (UUID)
+- `firstName`: string
+- `lastName`: string
+- `middleName`: string (optional)
+- `phone`: string
+- `email`: string (valid ASCII email address; internationalized addresses are unsupported)
+- `role`: UserRole (`dispatcher` | `admin`, required, no default)
+
+Role is stored explicitly and does not grant permissions. Email is reserved as a
+future authentication identifier, stored trimmed and lowercase, and unique without
+regard to case.
+Names and phone numbers may be shared. Required strings are validated as nonblank
+by the application; names and phones are preserved as supplied, as for Driver.
+Authentication and role management are outside this model.
+
 ## Driver
 
 - `id`: string

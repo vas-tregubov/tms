@@ -95,9 +95,15 @@ from the individual name fields.
 - `code`: string
 - `registrationNumber`: string
 - `type`: string
-- `maxWeightKg`: integer (kilograms)
-- `maxVolumeM3`: number (cubic metres; fractions allowed)
+- `maxWeightKg`: integer (kilograms, 0 to 2147483647)
+- `maxVolumeM3`: number (finite, nonnegative cubic metres; fractions allowed)
 - `status`: DirectoryStatus
+
+Vehicle registration numbers are case-insensitively unique among non-archived records
+and stored as supplied. Whitespace is preserved. Status is required on creation
+and may change explicitly between `available` and `unavailable`, including for
+assigned vehicles. Vehicle edits are allowed for all Trip statuses. Trip details
+show current vehicle values.
 
 ## Directory Public Codes and Availability
 

@@ -815,7 +815,7 @@ paths:
       summary: Partially update a Vehicle
       operationId: updateVehicle
       description: >-
-        PATCH preserves omitted fields; null is allowed only where nullable. IDs are immutable. Unapproved historical-document effects: 409 BUSINESS_RULE_NOT_APPROVED, no writes.
+        PATCH preserves omitted fields. Null and unknown fields are invalid. IDs and public codes are immutable. Status may change between available and unavailable, including for assigned vehicles. Updates are allowed for vehicles referenced by Trips, whose details show current vehicle values.
       requestBody:
         required: true
         content:
@@ -2156,6 +2156,7 @@ components:
         status:
           $ref: "#/components/schemas/DirectoryStatus"
         registrationNumber:
+          description: Case-insensitively unique among non-archived vehicles. Stored as supplied.
           type: string
           minLength: 1
         type:
@@ -2163,9 +2164,12 @@ components:
           minLength: 1
         maxWeightKg:
           type: integer
+          minimum: 0
+          maximum: 2147483647
           description: Kilograms.
         maxVolumeM3:
           type: number
+          minimum: 0
           description: Cubic metres.
     UpdateVehicleRequest:
       type: object
@@ -2174,6 +2178,7 @@ components:
       additionalProperties: false
       properties:
         registrationNumber:
+          description: Case-insensitively unique among non-archived vehicles. Stored as supplied.
           type: string
           minLength: 1
         type:
@@ -2181,9 +2186,12 @@ components:
           minLength: 1
         maxWeightKg:
           type: integer
+          minimum: 0
+          maximum: 2147483647
           description: Kilograms.
         maxVolumeM3:
           type: number
+          minimum: 0
           description: Cubic metres.
         status:
           $ref: "#/components/schemas/DirectoryStatus"
@@ -2201,6 +2209,7 @@ components:
           readOnly: true
           example: 77777777-7777-4777-8777-777777777777
         registrationNumber:
+          description: Case-insensitively unique among non-archived vehicles. Stored as supplied.
           type: string
     VehicleResponse:
       type: object
@@ -2226,6 +2235,7 @@ components:
           readOnly: true
           example: 77777777-7777-4777-8777-777777777777
         registrationNumber:
+          description: Case-insensitively unique among non-archived vehicles. Stored as supplied.
           type: string
           minLength: 1
         type:
@@ -2233,9 +2243,12 @@ components:
           minLength: 1
         maxWeightKg:
           type: integer
+          minimum: 0
+          maximum: 2147483647
           description: Kilograms.
         maxVolumeM3:
           type: number
+          minimum: 0
           description: Cubic metres.
         status:
           $ref: "#/components/schemas/DirectoryStatus"

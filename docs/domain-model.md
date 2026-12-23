@@ -34,8 +34,8 @@ from -180 to 180. The city is entered separately from the address.
 - `startsAt`: RFC 3339 UTC timestamp (`Z`)
 - `endsAt`: RFC 3339 UTC timestamp (`Z`), strictly after startsAt
 - `routes`: ordered projections of the current Route records
-- `driver`: Driver
-- `vehicle`: Vehicle
+- `driver`: Driver | null
+- `vehicle`: Vehicle | null
 - `status`: TripStatus
 - `comment`: string (optional, nullable at API boundary)
 
@@ -115,10 +115,19 @@ reservations. Assignment rules for unavailable records remain open.
 
 ## Route and Trip Statuses
 
-Both use `created`, `assigned`, `intransit`, `completed`. New Routes are `created`;
-new saved Trips and their selected `created` Routes become `assigned` atomically.
-The full transition graph is not approved. Trip status is not automatically
-derived from Route statuses. Generic UI styles do not own these domain contracts.
+Both use `created`, `assigned`, `intransit`, `completed`. New Routes are `created`.
+A new Trip is `assigned` when both resources are present, otherwise `created`.
+Each resource is independently optional and nullable. Before execution, resources
+may be assigned, replaced or cleared; both present gives `assigned`, otherwise
+`created`. Clearing a resource permits automatic `assigned` → `created`.
+
+Manual Trip transitions are `assigned` → `intransit` → `completed` only. Starting
+requires both resources; completion requires all related Routes to be completed.
+Same-status requests return the current Trip without writes or duplicate history.
+Trip start does not change Route statuses. Completing the last Route does not
+complete the Trip. Other manual transitions and backwards moves are forbidden.
+Route execution transitions remain outside this slice. Generic UI styles do not
+own these domain contracts.
 
 ## Route Acceptance Window
 
@@ -140,7 +149,7 @@ Trips support overnight and multi-day intervals. HTTP exchanges `startsAt` and
 dates and minute times in UTC, independently of the browser's zone. Date filters
 select the UTC start date, not every date the Trip interval intersects.
 
-Every non-deleted Trip reserves its Driver and Vehicle on `[startsAt, endsAt)`.
+Every non-deleted Trip independently reserves each non-null Driver and Vehicle on `[startsAt, endsAt)`.
 Adjacent intervals are allowed; overlapping intervals conflict, including when
 the existing Trip is completed. Directory-status eligibility and compatibility
 with Route dates/windows remain unapproved.
@@ -159,13 +168,17 @@ assignment constraints apply to edits as well as creation. Removed Routes return
 to `created`; newly selected Routes become `assigned` atomically. Once the Trip
 is `intransit` or `completed`, ordinary edits return
 409 without writes. Exceptional changes after execution begins are out of scope.
-There is no DELETE or manual status-transition endpoint in this slice.
+There is no DELETE endpoint in this slice. `PATCH /trips/{id}/status` applies the approved manual transitions.
 
 ## Status History
 
 Trip and Route status histories record persisted status changes, with UTC event
 timestamps and the server-resolved actor. Creating a Trip records its initial
-`assigned` status and the assignment of its Routes atomically. Before execution,
+`created` or `assigned` status and the assignment of its Routes atomically.
+Selected Routes become `assigned` even for a Trip without both resources.
+Every actual Trip status change, including resource-driven transitions, is
+recorded atomically with the Trip write. History failure rolls back the operation.
+Authors remain server-resolved as `System`, with server UTC event times. Before execution,
 editing the Route composition records Routes that become `assigned` or return to
 `created`. History is append-only and does not record edits, snapshots or prior
 assignment relationships.

@@ -24,11 +24,13 @@ export class CreateTripDto {
   @IsUUID('all', { each: true })
   routeIds!: string[];
 
+  @IsOptional()
   @IsUUID()
-  driverId!: string;
+  driverId?: string | null;
 
+  @IsOptional()
   @IsUUID()
-  vehicleId!: string;
+  vehicleId?: string | null;
 
   @IsOptional()
   @IsString()

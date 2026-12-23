@@ -1,6 +1,7 @@
 import {
   getTripStatusOption,
   getTripTimelineProgress,
+  type TripStatus,
   type TripStatusRecord,
 } from '@/entities/trip'
 
@@ -10,7 +11,11 @@ import Select from '@/shared/ui/select'
 import StatusTimeline, { TimelineItem } from '@/shared/ui/status-timeline'
 
 type TripTimelineProps = {
-  status: string
+  status: TripStatus
+  disabled: boolean
+  isChanging: boolean
+  error?: string
+  onStatusChange: (status: TripStatus) => void
   query: {
     currentData?: TripStatusRecord[]
     isLoading: boolean
@@ -19,8 +24,21 @@ type TripTimelineProps = {
     refetch: () => unknown
   }
 }
-const TripTimeline = ({ status, query }: TripTimelineProps) => {
+const TripTimeline = ({
+  status,
+  query,
+  disabled,
+  isChanging,
+  error,
+  onStatusChange,
+}: TripTimelineProps) => {
   const current = getTripStatusOption(status)
+  const next =
+    status === 'assigned'
+      ? getTripStatusOption('intransit')
+      : status === 'intransit'
+        ? getTripStatusOption('completed')
+        : undefined
   return (
     <section
       aria-labelledby="trip-status-title"
@@ -61,15 +79,34 @@ const TripTimeline = ({ status, query }: TripTimelineProps) => {
         <Select
           label="Изменить статус"
           value={status}
-          disabled
+          disabled={disabled || isChanging || !next}
+          onChange={(event) => {
+            if (
+              !disabled &&
+              !isChanging &&
+              next &&
+              event.target.value === next.value
+            )
+              onStatusChange(next.value)
+          }}
           helper={
-            status === 'completed'
-              ? 'Рейс завершён. Изменение статуса недоступно.'
-              : 'Изменение статуса пока недоступно.'
+            isChanging
+              ? 'Изменение статуса…'
+              : status === 'completed'
+                ? 'Рейс завершён. Изменение статуса недоступно.'
+                : status === 'created'
+                  ? 'Назначьте водителя и транспорт в форме редактирования.'
+                  : undefined
           }
         >
           <option value={status}>{current?.label ?? status}</option>
+          {next && <option value={next.value}>{next.label}</option>}
         </Select>
+        {error && (
+          <p role="alert" className="text-sm text-danger">
+            {error}
+          </p>
+        )}
       </div>
     </section>
   )

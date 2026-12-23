@@ -16,6 +16,7 @@ import { CreateStatusHistory1798934400000 } from '../src/infrastructure/database
 import { CreateTripDirectories1796860800000 } from '../src/infrastructure/database/migrations/1796860800000-CreateTripDirectories';
 import { EnsureStatusHistoryChecks1799020800000 } from '../src/infrastructure/database/migrations/1799020800000-EnsureStatusHistoryChecks';
 import { UpdateDirectoryModel1799107200000 } from '../src/infrastructure/database/migrations/1799107200000-UpdateDirectoryModel';
+import { TripResourceAssignment1799280000000 } from '../src/infrastructure/database/migrations/1799280000000-TripResourceAssignment';
 import { DistributionCentersRepository } from '../src/modules/distribution-centers/distribution-centers.repository';
 import { DriverEntity } from '../src/modules/drivers/driver.entity';
 import { RoutesRepository } from '../src/modules/routes/routes.repository';
@@ -43,6 +44,7 @@ const start = async () => {
       CreateStatusHistory1798934400000,
       EnsureStatusHistoryChecks1799020800000,
       UpdateDirectoryModel1799107200000,
+      TripResourceAssignment1799280000000,
     ],
   });
   let stopping = false;

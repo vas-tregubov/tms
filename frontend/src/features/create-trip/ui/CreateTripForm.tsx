@@ -2,7 +2,7 @@ import { useEffect, useId, useRef, useState } from 'react'
 
 import { type Driver, formatDriverName } from '@/entities/driver'
 import { useGetRoutesByIdsQuery } from '@/entities/route'
-import { getTripStatusOption, type Trip } from '@/entities/trip'
+import type { Trip } from '@/entities/trip'
 import type { Vehicle } from '@/entities/vehicle'
 
 import SaveIcon from '@/shared/assets/icons/save.svg?react'
@@ -54,7 +54,6 @@ const CreateTripForm = ({
   const pending = useRef(false)
   const focusError = useRef(false)
   const formId = useId()
-  const initialStatus = getTripStatusOption('assigned')!
   const disabled = mutation.isLoading || isSaved
   const selectedRoutes = routes.currentData ?? []
   const saveError =
@@ -99,7 +98,12 @@ const CreateTripForm = ({
           setErrors(invalid)
           if (focusError.current) return
           pending.current = true
-          void createTrip({ ...draft, comment: draft.comment || undefined })
+          void createTrip({
+            ...draft,
+            driverId: draft.driverId || null,
+            vehicleId: draft.vehicleId || null,
+            comment: draft.comment || undefined,
+          })
             .unwrap()
             .then((trip) => {
               setIsSaved(true)
@@ -180,8 +184,8 @@ const CreateTripForm = ({
               error={errors.endTime}
               onChange={(event) => change('endTime', event.target.value)}
             />
-            <Select label="Статус" value={initialStatus.value} disabled>
-              <option value={initialStatus.value}>{initialStatus.label}</option>
+            <Select label="Статус" value="" disabled>
+              <option value="">Определится при сохранении</option>
             </Select>
           </div>
         </section>
@@ -266,7 +270,7 @@ const CreateTripForm = ({
               error={errors.driverId}
               onChange={(event) => change('driverId', event.target.value)}
             >
-              <option value="">Выберите водителя</option>
+              <option value="">Не назначен</option>
               {drivers.map((driver) => (
                 <option key={driver.id} value={driver.id}>
                   {formatDriverName(driver)}
@@ -281,7 +285,7 @@ const CreateTripForm = ({
               error={errors.vehicleId}
               onChange={(event) => change('vehicleId', event.target.value)}
             >
-              <option value="">Выберите транспортное средство</option>
+              <option value="">Не назначено</option>
               {vehicles.map((vehicle) => (
                 <option key={vehicle.id} value={vehicle.id}>
                   {vehicle.registrationNumber} · {vehicle.type}

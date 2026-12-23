@@ -11,6 +11,7 @@ import { SimplifyTripRouteAssignments1798761600000 } from '../src/infrastructure
 import { RemoveDriverPhoneUniqueness1798848000000 } from '../src/infrastructure/database/migrations/1798848000000-RemoveDriverPhoneUniqueness';
 import { CreateStatusHistory1798934400000 } from '../src/infrastructure/database/migrations/1798934400000-CreateStatusHistory';
 import { EnsureStatusHistoryChecks1799020800000 } from '../src/infrastructure/database/migrations/1799020800000-EnsureStatusHistoryChecks';
+import { TripResourceAssignment1799280000000 } from '../src/infrastructure/database/migrations/1799280000000-TripResourceAssignment';
 import { RouteEntity } from '../src/modules/routes/route.entity';
 
 describe('Trip migrations (isolated PostgreSQL schema)', () => {
@@ -154,5 +155,81 @@ describe('Trip migrations (isolated PostgreSQL schema)', () => {
       "SELECT n.nspname AS schema FROM pg_extension e JOIN pg_namespace n ON n.oid = e.extnamespace WHERE e.extname = 'btree_gist'",
     );
     expect(extension).toEqual([{ schema: 'public' }]);
+    // Apply the new migration to populated legacy Trips, preserving every row and history.
+    const [driver] = await source.query<{ id: string }[]>(
+      "INSERT INTO drivers (first_name, last_name, phone) VALUES ('Legacy', 'Driver', 'legacy') RETURNING id",
+    );
+    const [vehicle] = await source.query<{ id: string }[]>(
+      "INSERT INTO vehicles (registration_number, type, max_weight_kg, max_volume_m3, status) VALUES ('LEGACY', 'Van', 1000, 10, 'available') RETURNING id",
+    );
+    await source.transaction(async (manager) => {
+      const [trip] = await manager.query<{ id: string }[]>(
+        "INSERT INTO trips (driver_id, vehicle_id, starts_at, ends_at) VALUES ($1, $2, '2026-12-10T10:00Z', '2026-12-10T12:00Z') RETURNING id",
+        [driver.id, vehicle.id],
+      );
+      await manager.query(
+        'INSERT INTO trip_routes (trip_id, route_id, position) VALUES ($1, $2, 1)',
+        [trip.id, route.id],
+      );
+      await manager.query(
+        "INSERT INTO trip_status_history (trip_id, from_status, to_status, author) VALUES ($1, NULL, 'assigned', 'System')",
+        [trip.id],
+      );
+    });
+    const legacyTrips = await source.query<{ id: string }[]>(
+      'SELECT * FROM trips ORDER BY id',
+    );
+    const legacyMemberships = await source.query<unknown[]>(
+      'SELECT * FROM trip_routes ORDER BY id',
+    );
+    const legacyHistory = await source.query<unknown[]>(
+      'SELECT * FROM trip_status_history ORDER BY id',
+    );
+    const assignment = new TripResourceAssignment1799280000000();
+    const assignmentRunner = source.createQueryRunner();
+    try {
+      await assignment.up(assignmentRunner);
+      expect(await source.query('SELECT * FROM trips ORDER BY id')).toEqual(
+        legacyTrips,
+      );
+      expect(
+        await source.query('SELECT * FROM trip_routes ORDER BY id'),
+      ).toEqual(legacyMemberships);
+      expect(
+        await source.query('SELECT * FROM trip_status_history ORDER BY id'),
+      ).toEqual(legacyHistory);
+      await assignment.down(assignmentRunner);
+      expect(await source.query('SELECT * FROM trips ORDER BY id')).toEqual(
+        legacyTrips,
+      );
+      await assignment.up(assignmentRunner);
+      // Clearing a resource is now possible, but advanced status still requires both.
+      const [trip] = legacyTrips;
+      await source.query(
+        "UPDATE trips SET status = 'created', vehicle_id = NULL WHERE id = $1",
+        [trip.id],
+      );
+      await expect(
+        source.query("UPDATE trips SET status = 'intransit' WHERE id = $1", [
+          trip.id,
+        ]),
+      ).rejects.toMatchObject({ driverError: { code: '23514' } });
+      await expect(assignment.down(assignmentRunner)).rejects.toMatchObject({
+        driverError: { code: '23502' },
+      });
+      expect(
+        await source.query('SELECT vehicle_id FROM trips WHERE id = $1', [
+          trip.id,
+        ]),
+      ).toEqual([{ vehicle_id: null }]);
+      await source.query('UPDATE trips SET vehicle_id = $2 WHERE id = $1', [
+        trip.id,
+        vehicle.id,
+      ]);
+      await assignment.down(assignmentRunner);
+      await assignment.up(assignmentRunner);
+    } finally {
+      await assignmentRunner.release();
+    }
   }, 30_000);
 });

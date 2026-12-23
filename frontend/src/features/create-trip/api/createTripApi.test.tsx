@@ -10,7 +10,11 @@ import { Provider } from 'react-redux'
 import { afterEach, beforeEach, expect, it, vi } from 'vitest'
 
 import { useGetRoutesQuery } from '@/entities/route'
-import { type CreateTripInput, useGetTripsQuery } from '@/entities/trip'
+import {
+  type CreateTripInput,
+  useGetTripsQuery,
+  useUpdateTripMutation,
+} from '@/entities/trip'
 
 import { baseApi } from '@/shared/api'
 
@@ -100,4 +104,25 @@ it('retains the backend conflict code without fabricating a saved Trip', async (
     })
   })
   expect(fetch).toHaveBeenCalledTimes(1)
+})
+
+it('refreshes Routes after a persisted Trip composition edit', async () => {
+  let reads = 0
+  fetch.mockImplementation(async (input) => {
+    const req = input as Request
+    if (new URL(req.url).pathname === '/api/routes') reads++
+    return tripFixtureResponse(req)
+  })
+  const { result } = renderHook(
+    () => ({ routes: useGetRoutesQuery({}), edit: useUpdateTripMutation() }),
+    { wrapper },
+  )
+  await waitFor(() => expect(result.current.routes.isSuccess).toBe(true))
+  await act(async () => {
+    await result.current.edit[0]({
+      id: tripResponse.id,
+      changes: { routeIds: [tripRoutes[0].id] },
+    }).unwrap()
+  })
+  await waitFor(() => expect(reads).toBe(2))
 })

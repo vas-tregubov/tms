@@ -6,15 +6,19 @@ import { DriverEntity } from '../drivers/driver.entity';
 import { RouteEntity } from '../routes/route.entity';
 import { VehicleEntity } from '../vehicles/vehicle.entity';
 import type { CreateTripDto } from './dto/create-trip.dto';
-import type { UpdateTripDto } from './dto/update-trip.dto';
 import type { ListTripsQueryDto } from './dto/list-trips-query.dto';
+import type { UpdateTripDto } from './dto/update-trip.dto';
 import { TripRouteEntity } from './trip-route.entity';
-import { TripEntity } from './trip.entity';
+import { TripEntity, type TripStatus } from './trip.entity';
 
 export class TripConflictError extends Error {
   constructor(
     readonly code:
-      'ROUTE_ALREADY_ASSIGNED' | 'TRIP_STARTED' | 'INVALID_INTERVAL',
+      | 'ROUTE_ALREADY_ASSIGNED'
+      | 'TRIP_STARTED'
+      | 'INVALID_INTERVAL'
+      | 'INVALID_STATUS_TRANSITION'
+      | 'ROUTES_NOT_COMPLETED',
   ) {
     super(code);
   }
@@ -78,16 +82,20 @@ export class TripsRepository {
   create(input: CreateTripDto): Promise<TripEntity> {
     return this.source.transaction(async (manager) => {
       // Resource locks serialize competing bookings. Exclusion constraints also protect other writers.
-      const driver = await manager.getRepository(DriverEntity).findOne({
-        where: { id: input.driverId, archivedAt: IsNull() },
-        lock: { mode: 'pessimistic_write' },
-      });
-      if (!driver) throw new TripReferenceError('Driver');
-      const vehicle = await manager.getRepository(VehicleEntity).findOne({
-        where: { id: input.vehicleId, archivedAt: IsNull() },
-        lock: { mode: 'pessimistic_write' },
-      });
-      if (!vehicle) throw new TripReferenceError('Vehicle');
+      const driver = input.driverId
+        ? await manager.getRepository(DriverEntity).findOne({
+            where: { id: input.driverId, archivedAt: IsNull() },
+            lock: { mode: 'pessimistic_write' },
+          })
+        : null;
+      if (input.driverId && !driver) throw new TripReferenceError('Driver');
+      const vehicle = input.vehicleId
+        ? await manager.getRepository(VehicleEntity).findOne({
+            where: { id: input.vehicleId, archivedAt: IsNull() },
+            lock: { mode: 'pessimistic_write' },
+          })
+        : null;
+      if (input.vehicleId && !vehicle) throw new TripReferenceError('Vehicle');
       const routes = await manager
         .getRepository(RouteEntity)
         .createQueryBuilder('route')
@@ -108,8 +116,9 @@ export class TripsRepository {
       const repository = manager.getRepository(TripEntity);
       const trip = await repository.save(
         repository.create({
-          driverId: input.driverId,
-          vehicleId: input.vehicleId,
+          driverId: input.driverId ?? null,
+          vehicleId: input.vehicleId ?? null,
+          status: input.driverId && input.vehicleId ? 'assigned' : 'created',
           startsAt: new Date(input.startsAt),
           endsAt: new Date(input.endsAt),
           comment: input.comment ?? null,
@@ -126,8 +135,8 @@ export class TripsRepository {
         .getRepository(RouteEntity)
         .update(input.routeIds, { status: 'assigned' });
       await manager.query(
-        "INSERT INTO trip_status_history (trip_id, from_status, to_status, author) VALUES ($1, NULL, 'assigned', 'System')",
-        [trip.id],
+        "INSERT INTO trip_status_history (trip_id, from_status, to_status, author) VALUES ($1, NULL, $2, 'System')",
+        [trip.id, trip.status],
       );
       await manager.query(
         "INSERT INTO route_status_history (route_id, from_status, to_status, author) SELECT id, 'created', 'assigned', 'System' FROM unnest($1::uuid[]) AS id",
@@ -152,18 +161,20 @@ export class TripsRepository {
         : trip.startsAt;
       const endsAt = input.endsAt ? new Date(input.endsAt) : trip.endsAt;
       if (endsAt <= startsAt) throw new TripConflictError('INVALID_INTERVAL');
-      const driverId = input.driverId ?? trip.driverId;
-      const vehicleId = input.vehicleId ?? trip.vehicleId;
+      const driverId =
+        input.driverId === undefined ? trip.driverId : input.driverId;
+      const vehicleId =
+        input.vehicleId === undefined ? trip.vehicleId : input.vehicleId;
       if (input.driverId && input.driverId !== trip.driverId) {
         const driver = await manager.getRepository(DriverEntity).findOne({
-          where: { id: driverId, archivedAt: IsNull() },
+          where: { id: input.driverId, archivedAt: IsNull() },
           lock: { mode: 'pessimistic_write' },
         });
         if (!driver) throw new TripReferenceError('Driver');
       }
       if (input.vehicleId && input.vehicleId !== trip.vehicleId) {
         const vehicle = await manager.getRepository(VehicleEntity).findOne({
-          where: { id: vehicleId, archivedAt: IsNull() },
+          where: { id: input.vehicleId, archivedAt: IsNull() },
           lock: { mode: 'pessimistic_write' },
         });
         if (!vehicle) throw new TripReferenceError('Vehicle');
@@ -231,6 +242,14 @@ export class TripsRepository {
           );
         }
       }
+      const status = driverId && vehicleId ? 'assigned' : 'created';
+      if (status !== trip.status) {
+        await manager.query(
+          "INSERT INTO trip_status_history (trip_id, from_status, to_status, author) VALUES ($1, $2, $3, 'System')",
+          [id, trip.status, status],
+        );
+        trip.status = status;
+      }
       trip.driverId = driverId;
       trip.vehicleId = vehicleId;
       trip.startsAt = startsAt;
@@ -238,6 +257,53 @@ export class TripsRepository {
       if (input.comment !== undefined) trip.comment = input.comment;
       await repository.save(trip);
       return this.details(repository, id).getOne();
+    });
+  }
+
+  changeStatus(id: string, status: TripStatus) {
+    return this.source.transaction(async (manager) => {
+      const repository = manager.getRepository(TripEntity);
+      const trip = await repository.findOne({
+        where: { id, deletedAt: IsNull() },
+        lock: { mode: 'pessimistic_write' },
+      });
+      if (!trip) return null;
+      if (trip.status === status)
+        return this.details(repository, id).getOneOrFail();
+      if (
+        !(
+          (trip.status === 'assigned' && status === 'intransit') ||
+          (trip.status === 'intransit' && status === 'completed')
+        ) ||
+        !trip.driverId ||
+        !trip.vehicleId
+      )
+        throw new TripConflictError('INVALID_STATUS_TRANSITION');
+      if (status === 'completed') {
+        // Lock the current Routes so completion is checked against stable statuses.
+        const routes = await manager
+          .getRepository(RouteEntity)
+          .createQueryBuilder('route')
+          .innerJoin(
+            TripRouteEntity,
+            'membership',
+            'membership.routeId = route.id',
+          )
+          .where('membership.tripId = :id', { id })
+          .orderBy('route.id', 'ASC')
+          .setLock('pessimistic_write', undefined, ['route'])
+          .getMany();
+        if (routes.some((route) => route.status !== 'completed'))
+          throw new TripConflictError('ROUTES_NOT_COMPLETED');
+      }
+      const previous = trip.status;
+      trip.status = status;
+      await repository.save(trip);
+      await manager.query(
+        "INSERT INTO trip_status_history (trip_id, from_status, to_status, author) VALUES ($1, $2, $3, 'System')",
+        [id, previous, status],
+      );
+      return this.details(repository, id).getOneOrFail();
     });
   }
 

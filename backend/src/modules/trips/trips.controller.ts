@@ -12,6 +12,7 @@ import {
 import type { Response } from 'express';
 
 import { PaginationQueryDto } from '../../infrastructure/http/list-query.dto';
+import { ChangeTripStatusDto } from './dto/change-trip-status.dto';
 import { CreateTripDto } from './dto/create-trip.dto';
 import { ListTripsQueryDto } from './dto/list-trips-query.dto';
 import { UpdateTripDto } from './dto/update-trip.dto';
@@ -47,6 +48,14 @@ export class TripsController {
     @Body() input: UpdateTripDto,
   ) {
     return this.trips.update(id, input);
+  }
+
+  @Patch(':id/status')
+  changeStatus(
+    @Param('id', new ParseUUIDPipe()) id: string,
+    @Body() input: ChangeTripStatusDto,
+  ) {
+    return this.trips.changeStatus(id, input);
   }
 
   @Get(':id/status-history')

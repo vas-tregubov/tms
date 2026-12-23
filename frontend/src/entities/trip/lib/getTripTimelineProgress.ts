@@ -13,7 +13,7 @@ export const getTripTimelineProgress = (
     (option) => option === current,
   )
   return TRIP_STATUS_OPTIONS.map((option, index) => {
-    const record = records.find((item) => item.status === option.value)
+    const record = records.findLast((item) => item.status === option.value)
     return {
       status: option.value,
       label: option.label,

@@ -53,3 +53,58 @@ it('supports keyboard result selection and closes on Tab without trapping focus'
   fireEvent.keyDown(input, { key: 'Tab' })
   expect(input.getAttribute('aria-expanded')).toBe('false')
 })
+
+it('keeps custom values on dismissal only when free input is explicitly enabled', () => {
+  const FreeInput = () => {
+    const [value, setValue] = useState('')
+    return (
+      <Combobox
+        label="Тип"
+        required
+        value={value}
+        onChange={setValue}
+        allowCustomValue
+        options={[{ value: 'Van', label: 'Van' }]}
+      />
+    )
+  }
+  render(<FreeInput />)
+  const input = screen.getByRole('combobox')
+  expect(input.getAttribute('aria-required')).toBe('true')
+  expect((input as HTMLInputElement).required).toBe(true)
+  fireEvent.change(input, { target: { value: 'Custom vehicle' } })
+  fireEvent.keyDown(input, { key: 'Tab' })
+  expect((input as HTMLInputElement).value).toBe('Custom vehicle')
+  fireEvent.keyDown(input, { key: 'ArrowDown' })
+  fireEvent.keyDown(input, { key: 'Enter' })
+  expect((input as HTMLInputElement).value).toBe('Van')
+})
+
+it('clears both the custom text and form value without restoring it on blur', () => {
+  const FreeInput = () => {
+    const [value, setValue] = useState('Van')
+    return (
+      <>
+        <Combobox
+          label="Тип"
+          value={value}
+          onChange={setValue}
+          allowCustomValue
+          options={[]}
+        />
+        <output>{value || 'empty'}</output>
+        <button>Outside</button>
+      </>
+    )
+  }
+  render(<FreeInput />)
+  const input = screen.getByRole('combobox')
+  fireEvent.change(input, { target: { value: 'Custom' } })
+  fireEvent.click(screen.getByRole('button', { name: 'Очистить поиск: Тип' }))
+  expect((input as HTMLInputElement).value).toBe('')
+  expect(screen.getByText('empty')).toBeTruthy()
+  fireEvent.blur(input, {
+    relatedTarget: screen.getByRole('button', { name: 'Outside' }),
+  })
+  expect((input as HTMLInputElement).value).toBe('')
+})

@@ -23,7 +23,6 @@ paths:
         - Points
       summary: List route points
       operationId: listPoints
-      security: []
       description: >-
         Both point categories, excluding archived records and including unavailable records.
         Search by name. Order by name ASC, id ASC. IDs are global points.id UUIDs.

@@ -4,7 +4,7 @@ import type { INestApplication } from '@nestjs/common';
 import { Test } from '@nestjs/testing';
 import request from 'supertest';
 import type { App } from 'supertest/types';
-import { DataSource } from 'typeorm';
+import { DataSource, SelectQueryBuilder } from 'typeorm';
 
 import { AppModule } from '../src/app.module';
 import { createDatabaseOptions } from '../src/infrastructure/database/database.config';
@@ -185,6 +185,48 @@ describe('Points HTTP API', () => {
     ]);
     await source.query('UPDATE logistics_points SET archived_at=now()');
     expect((await list()).total).toBe(0);
+  });
+
+  it('keeps total and items on one snapshot when a point is archived between reads', async () => {
+    // Preserve the real method; the wrapper explicitly forwards its query builder as this.
+    // eslint-disable-next-line @typescript-eslint/unbound-method
+    const getCount = SelectQueryBuilder.prototype.getCount;
+    let archived = false;
+    jest
+      .spyOn(SelectQueryBuilder.prototype, 'getCount')
+      .mockImplementation(async function (
+        this: SelectQueryBuilder<PointEntity>,
+      ) {
+        const count = await getCount.call(this);
+        // Commit on another connection after the count, before the page query.
+        await source.query(
+          'UPDATE distribution_centers SET archived_at=now() WHERE id=$1',
+          [centerId],
+        );
+        archived = true;
+        return count;
+      });
+    const page = await list();
+    expect(archived).toBe(true);
+    expect(page.total).toBe(2);
+    expect(page.items.map((row) => row.id)).toEqual([
+      centerId,
+      logisticsPointId,
+    ]);
+    jest.restoreAllMocks();
+    expect(await list()).toMatchObject({
+      total: 1,
+      items: [{ id: logisticsPointId }],
+    });
+  });
+
+  it('rejects U+0000 before reaching persistence', async () => {
+    const findAll = jest.spyOn(app.get(PointsRepository), 'findAll');
+    const result = await request(app.getHttpServer())
+      .get('/api/points?search=' + encodeURIComponent('Alpha\u0000Depot'))
+      .expect(400);
+    expect(result.body as object).toMatchObject({ code: 'VALIDATION_ERROR' });
+    expect(findAll).not.toHaveBeenCalled();
   });
 
   it('returns an empty page for an empty point registry', async () => {

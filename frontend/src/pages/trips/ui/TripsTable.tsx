@@ -59,8 +59,8 @@ const TripsTable = ({ trips }: TripsTableProps) => {
               {[
                 trip.date.split('-').reverse().join('.'),
                 trip.routeCount,
-                formatDriverName(trip.driver),
-                trip.vehicle.registrationNumber,
+                trip.driver ? formatDriverName(trip.driver) : '—',
+                trip.vehicle?.registrationNumber ?? '—',
                 `${trip.startTime}–${trip.endDate === trip.date ? '' : `${trip.endDate.split('-').reverse().join('.')} `}${trip.endTime}`,
               ].map((value, index) => (
                 <TableCell key={index}>

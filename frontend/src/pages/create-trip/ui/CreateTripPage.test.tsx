@@ -187,3 +187,64 @@ it('retries failed reference loading without requiring mock Drivers or Vehicles'
   fireEvent.click(screen.getByRole('button', { name: 'Повторить' }))
   await screen.findByLabelText('Водитель')
 })
+
+it.each([
+  [false, false],
+  [true, false],
+  [false, true],
+  [true, true],
+])(
+  'saves with optional resources (driver %s, vehicle %s) and displays the server status',
+  async (hasDriver, hasVehicle) => {
+    fetch.mockImplementation(async (input) => {
+      const req = input as Request
+      if (
+        req.method === 'POST' ||
+        new URL(req.url).pathname === `/api/trips/${tripResponse.id}`
+      )
+        return Response.json(
+          {
+            ...tripResponse,
+            driver: hasDriver ? tripResponse.driver : null,
+            vehicle: hasVehicle ? tripResponse.vehicle : null,
+            status: hasDriver && hasVehicle ? 'assigned' : 'created',
+          },
+          { status: req.method === 'POST' ? 201 : 200 },
+        )
+      return tripFixtureResponse(req)
+    })
+    renderPage()
+    await fillDraft()
+    if (!hasDriver)
+      fireEvent.change(screen.getByLabelText('Водитель'), {
+        target: { value: '' },
+      })
+    if (!hasVehicle)
+      fireEvent.change(screen.getByLabelText('Транспортное средство'), {
+        target: { value: '' },
+      })
+    expect(
+      (screen.getByLabelText('Статус') as HTMLSelectElement).selectedOptions[0]
+        .textContent,
+    ).toBe('Определится при сохранении')
+    fireEvent.click(screen.getByRole('button', { name: 'Сохранить рейс' }))
+    const dialog = await screen.findByRole('dialog', { name: 'Рейс сохранён' })
+    const req = fetch.mock.calls
+      .map(([input]) => input as Request)
+      .find((req) => req.method === 'POST')!
+    expect(await req.clone().json()).toMatchObject({
+      driverId: hasDriver ? tripResponse.driver.id : null,
+      vehicleId: hasVehicle ? tripResponse.vehicle.id : null,
+    })
+    fireEvent.click(
+      within(dialog).getByRole('button', { name: 'Открыть рейс' }),
+    )
+    const status = (await screen.findByLabelText(
+      'Изменить статус',
+    )) as HTMLSelectElement
+    expect(status.value).toBe(hasDriver && hasVehicle ? 'assigned' : 'created')
+    expect(
+      screen.getByRole('region', { name: 'Общая информация' }).textContent,
+    ).toContain(hasDriver ? 'Иван Петров' : '—')
+  },
+)

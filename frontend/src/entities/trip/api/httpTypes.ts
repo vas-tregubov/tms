@@ -21,16 +21,16 @@ export type TripSummaryResponse = {
   startsAt: string
   endsAt: string
   routeCount: number
-  driver: Pick<Driver, 'id' | 'firstName' | 'lastName' | 'middleName'>
-  vehicle: Pick<Vehicle, 'id' | 'registrationNumber'>
+  driver: Pick<Driver, 'id' | 'firstName' | 'lastName' | 'middleName'> | null
+  vehicle: Pick<Vehicle, 'id' | 'registrationNumber'> | null
   status: TripStatus
 }
 export type TripResponse = Omit<
   TripSummaryResponse,
   'routeCount' | 'driver' | 'vehicle'
 > & {
-  driver: Driver
-  vehicle: Vehicle
+  driver: Driver | null
+  vehicle: Vehicle | null
   routes: RouteResponse[]
   comment?: string | null
 }
@@ -38,8 +38,8 @@ export type UpdateTripRequest = Partial<{
   startsAt: string
   endsAt: string
   routeIds: string[]
-  driverId: string
-  vehicleId: string
+  driverId: string | null
+  vehicleId: string | null
   comment: string | null
 }>
 export type TripSummary = Omit<TripSummaryResponse, 'startsAt' | 'endsAt'> & {

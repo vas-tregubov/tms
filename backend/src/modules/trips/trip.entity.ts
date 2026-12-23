@@ -22,19 +22,19 @@ export class TripEntity {
   @Column('text', { unique: true, default: () => 'next_trip_number()' })
   number!: string;
 
-  @Column('uuid', { name: 'driver_id' })
-  driverId!: string;
+  @Column('uuid', { name: 'driver_id', nullable: true })
+  driverId!: string | null;
 
-  @ManyToOne(() => DriverEntity, { onDelete: 'RESTRICT' })
+  @ManyToOne(() => DriverEntity, { onDelete: 'RESTRICT', nullable: true })
   @JoinColumn({ name: 'driver_id' })
-  driver!: Relation<DriverEntity>;
+  driver!: Relation<DriverEntity> | null;
 
-  @Column('uuid', { name: 'vehicle_id' })
-  vehicleId!: string;
+  @Column('uuid', { name: 'vehicle_id', nullable: true })
+  vehicleId!: string | null;
 
-  @ManyToOne(() => VehicleEntity, { onDelete: 'RESTRICT' })
+  @ManyToOne(() => VehicleEntity, { onDelete: 'RESTRICT', nullable: true })
   @JoinColumn({ name: 'vehicle_id' })
-  vehicle!: Relation<VehicleEntity>;
+  vehicle!: Relation<VehicleEntity> | null;
 
   @Column('timestamptz', { name: 'starts_at' })
   startsAt!: Date;
@@ -42,7 +42,7 @@ export class TripEntity {
   @Column('timestamptz', { name: 'ends_at' })
   endsAt!: Date;
 
-  @Column('text', { default: 'assigned' })
+  @Column('text', { default: 'created' })
   status!: TripStatus;
 
   @Column('text', { nullable: true })

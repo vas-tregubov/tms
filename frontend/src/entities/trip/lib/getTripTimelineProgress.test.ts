@@ -39,3 +39,29 @@ it('preserves real event metadata and safely handles unknown status', () => {
     ),
   ).toBe(true)
 })
+
+it('uses the latest real assignment event after resources are cleared and reassigned', () => {
+  const records = [
+    {
+      status: 'assigned' as const,
+      occurredAt: '2026-12-01T10:00:00Z',
+      author: 'System',
+    },
+    {
+      status: 'created' as const,
+      occurredAt: '2026-12-02T10:00:00Z',
+      author: 'System',
+    },
+    {
+      status: 'assigned' as const,
+      occurredAt: '2026-12-03T10:00:00Z',
+      author: 'System',
+    },
+  ]
+  expect(getTripTimelineProgress('assigned', records)[1].dateTime).toBe(
+    '03.12.2026 10:00',
+  )
+  expect(
+    getTripTimelineProgress('created', records).map(({ state }) => state),
+  ).toEqual(['completed', 'pending', 'pending', 'pending'])
+})

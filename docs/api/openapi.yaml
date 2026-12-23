@@ -301,7 +301,7 @@ paths:
       summary: Create a Trip
       operationId: createTrip
       description: >-
-        Atomically create an assigned Trip with server-generated id/number, an existing Driver/Vehicle and a nonempty ordered Route selection. Duplicate IDs: 400; missing Route: 404; non-created or already-assigned Route: 409 ROUTE_ALREADY_ASSIGNED. Check persisted assignments; concurrent claims cannot both succeed. Assign selected Routes and set them to assigned, or roll back the Trip, relationships and Route status updates. Driver and Vehicle intervals cannot overlap any other non-deleted Trip, including completed Trips; adjacent intervals are allowed. Conflicts return DRIVER_BUSY or VEHICLE_BUSY. Directory-status eligibility and Route-window compatibility remain pending.
+        Atomically create a Trip with server-generated id/number and a nonempty ordered Route selection. Driver and Vehicle are independently optional and nullable; both present gives assigned, otherwise created. Reserve each supplied resource independently. Duplicate IDs: 400; missing Route: 404; non-created or already-assigned Route: 409 ROUTE_ALREADY_ASSIGNED. Check persisted assignments; concurrent claims cannot both succeed. Assign selected Routes and set them to assigned, or roll back the Trip, relationships and Route status updates. Driver and Vehicle intervals cannot overlap any other non-deleted Trip, including completed Trips; adjacent intervals are allowed. Conflicts return DRIVER_BUSY or VEHICLE_BUSY. Directory-status eligibility and Route-window compatibility remain pending.
       requestBody:
         required: true
         content:
@@ -474,7 +474,7 @@ paths:
       summary: Partially update a Trip
       operationId: updateTrip
       description: >-
-        PATCH may update startsAt, endsAt, driverId, vehicleId, the complete ordered routeIds list, and comment only while status is created or assigned. Omitted fields are retained and comment: null clears the note; an empty PATCH is invalid. Driver and Vehicle overlap constraints and Route single-assignment constraints apply atomically. Removed Routes return to created and newly selected Routes become assigned. Trips in intransit or completed status return 409 TRIP_STARTED without writes. Unknown fields return 400. Exceptional changes after execution begins are out of scope.
+        PATCH may update startsAt, endsAt, driverId, vehicleId, the complete ordered routeIds list, and comment only while status is created or assigned. Omitted fields are retained; null clears a resource or comment. Before execution, both resources present gives assigned; otherwise created, including automatic assigned to created when clearing a resource; an empty PATCH is invalid. Driver and Vehicle overlap constraints and Route single-assignment constraints apply atomically. Removed Routes return to created and newly selected Routes become assigned. Trips in intransit or completed status return 409 TRIP_STARTED without writes. Unknown fields return 400. Exceptional changes after execution begins are out of scope.
       requestBody:
         required: true
         content:
@@ -1280,7 +1280,7 @@ paths:
       summary: List Trip status history
       operationId: listTripStatusHistory
       description: >-
-        Recorded Trip status changes, ordered by occurredAt ASC with stable tie order. No history returns an empty page; an unknown Trip returns 404. Trip creation records its initial assigned status.
+        Recorded Trip status changes, ordered by occurredAt ASC with stable tie order. No history returns an empty page; an unknown Trip returns 404. Trip creation records its initial created or assigned status.
       parameters:
         - $ref: "#/components/parameters/Page"
         - $ref: "#/components/parameters/Limit"
@@ -1308,8 +1308,7 @@ paths:
       summary: Request a Trip status change
       operationId: changeTripStatus
       description: >-
-        Transition, same-status and propagation rules remain pending; enum order is not a transition rule. Unapproved transitions: 409 BUSINESS_RULE_NOT_APPROVED, no writes. Do not derive Trip status from Routes. Approved status changes are atomic, with server timestamps/authors; conflicting concurrent transitions return 409.
-      x-contract-status: Transition rules pending approval
+        Manual transitions are assigned to intransit and intransit to completed only. Starting requires both resources. Completion requires every related Route to be completed (409 ROUTES_NOT_COMPLETED otherwise). Other transitions return 409 INVALID_STATUS_TRANSITION. Same-status requests return 200 without writes or duplicate history. Concurrent requests serialize and revalidate against the current status. Route statuses are never changed here; completing the last Route does not complete the Trip. Status and history persist atomically with server timestamps and System author.
       requestBody:
         required: true
         content:
@@ -1744,7 +1743,7 @@ components:
         - assigned
         - intransit
         - completed
-      description: New Trips are assigned; status is not derived from Route statuses.
+      description: Initially assigned with both resources, otherwise created. Resource edits before execution recalculate this status. Manual execution transitions are assigned to intransit to completed; Trip status is not derived from Route statuses.
     CreateTripRequest:
       type: object
       additionalProperties: false
@@ -1752,8 +1751,6 @@ components:
         - startsAt
         - endsAt
         - routeIds
-        - driverId
-        - vehicleId
       properties:
         startsAt:
           type: string
@@ -1778,10 +1775,12 @@ components:
           description: >-
             Ordered Route IDs. On creation, every Route must exist, be created and be unassigned. This list describes Trip creation only.
         driverId:
+          nullable: true
           type: string
           format: uuid
           minLength: 1
         vehicleId:
+          nullable: true
           type: string
           format: uuid
           minLength: 1
@@ -1792,7 +1791,7 @@ components:
     UpdateTripRequest:
       type: object
       description: >-
-        While status is created or assigned, any supplied scheduling, resource, ordered membership, or comment fields are applied atomically. Omission retains; null clears comment. Resource overlap and Route assignment conflicts return 409 without partial writes. Trips in intransit or completed status return 409 TRIP_STARTED. Unknown fields return 400.
+        While status is created or assigned, any supplied scheduling, resource, ordered membership, or comment fields are applied atomically. Omission retains; null clears resources or comment. Both resources present automatically gives assigned; otherwise created, including assigned to created when a resource is cleared. Resource overlap and Route assignment conflicts return 409 without partial writes. Trips in intransit or completed status return 409 TRIP_STARTED. Unknown fields return 400.
       additionalProperties: false
       properties:
         startsAt:
@@ -1818,10 +1817,12 @@ components:
           description: >-
             Replaces the complete ordered Route sequence atomically. Every added Route must exist, be created and be unassigned; Routes already assigned to this Trip may be retained and reordered. Removed Routes return to created and added Routes become assigned. Duplicate IDs are invalid. An empty list is invalid.
         driverId:
+          nullable: true
           type: string
           format: uuid
           minLength: 1
         vehicleId:
+          nullable: true
           type: string
           format: uuid
           minLength: 1
@@ -1872,9 +1873,17 @@ components:
           minimum: 1
           readOnly: true
         driver:
-          $ref: "#/components/schemas/DriverSummary"
+          anyOf:
+            - $ref: "#/components/schemas/DriverSummary"
+            - type: object
+              nullable: true
+              enum: [null]
         vehicle:
-          $ref: "#/components/schemas/VehicleSummary"
+          anyOf:
+            - $ref: "#/components/schemas/VehicleSummary"
+            - type: object
+              nullable: true
+              enum: [null]
         status:
           $ref: "#/components/schemas/TripStatus"
     TripResponse:
@@ -1920,9 +1929,17 @@ components:
             $ref: "#/components/schemas/RouteResponse"
           description: Current Route records in execution order.
         driver:
-          $ref: "#/components/schemas/DriverResponse"
+          anyOf:
+            - $ref: "#/components/schemas/DriverResponse"
+            - type: object
+              nullable: true
+              enum: [null]
         vehicle:
-          $ref: "#/components/schemas/VehicleResponse"
+          anyOf:
+            - $ref: "#/components/schemas/VehicleResponse"
+            - type: object
+              nullable: true
+              enum: [null]
         status:
           $ref: "#/components/schemas/TripStatus"
         comment:
@@ -1956,7 +1973,7 @@ components:
     ChangeTripStatusRequest:
       type: object
       description: >-
-        Unknown status: 400; unapproved or forbidden transition: 409.
+        Unknown status: 400; forbidden transition or unfinished Routes: 409. Same-status requests return 200 without writes.
       additionalProperties: false
       required:
         - status

@@ -13,7 +13,7 @@ export type CreateTripInput = {
   startTime: string
   endTime: string
   routeIds: string[]
-  driverId: string
-  vehicleId: string
+  driverId?: string | null
+  vehicleId?: string | null
   comment?: string | null
 }

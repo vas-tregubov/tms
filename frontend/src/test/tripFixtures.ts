@@ -25,7 +25,7 @@ export const tripRoutes: RouteResponse[] = [1, 2].map((number) => ({
   endTime: '10:00',
   comment: 'Route note',
 }))
-export const tripResponse: TripResponse = {
+export const tripResponse = {
   id: '00000000-0000-4000-8000-000000000100',
   number: 'TR-900001',
   startsAt: '2026-12-10T22:00:00Z',
@@ -53,7 +53,7 @@ export const tripResponse: TripResponse = {
     .reverse()
     .map((route) => ({ ...route, status: 'assigned' })),
   comment: 'Условия',
-}
+} satisfies TripResponse
 export const httpPage = <T>(
   items: T[],
   total = items.length,

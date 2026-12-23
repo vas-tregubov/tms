@@ -5,7 +5,7 @@ import {
   tripHistory,
   tripResponse,
 } from '@/test/tripFixtures'
-import { renderHook, waitFor } from '@testing-library/react'
+import { act, renderHook, waitFor } from '@testing-library/react'
 import type { PropsWithChildren } from 'react'
 import { Provider } from 'react-redux'
 import { afterEach, beforeEach, expect, it, vi } from 'vitest'
@@ -13,10 +13,12 @@ import { afterEach, beforeEach, expect, it, vi } from 'vitest'
 import { baseApi } from '@/shared/api'
 
 import {
+  useChangeTripStatusMutation,
   useGetTripByIdQuery,
   useGetTripReferencesQuery,
   useGetTripsQuery,
   useGetTripTimelineQuery,
+  useUpdateTripMutation,
 } from './tripApi'
 
 let store: ReturnType<typeof makeTripStore>
@@ -124,4 +126,96 @@ it('loads recorded status history from the Trip status-history endpoint', async 
   expect(new URL((fetch.mock.calls[0][0] as Request).url).pathname).toBe(
     `/api/trips/${tripResponse.id}/status-history`,
   )
+})
+
+it('changes status over HTTP and refreshes subscribed details, list and existing timeline', async () => {
+  let current = {
+    ...tripResponse,
+    status: 'assigned' as 'assigned' | 'intransit',
+  }
+  let detailsReads = 0,
+    listReads = 0,
+    historyReads = 0
+  fetch.mockImplementation(async (input) => {
+    const req = input as Request
+    const path = new URL(req.url).pathname
+    if (path === `/api/trips/${tripResponse.id}/status`) {
+      expect(req.method).toBe('PATCH')
+      expect(await req.json()).toEqual({ status: 'intransit' })
+      current = { ...current, status: 'intransit' }
+      return Response.json(current)
+    }
+    if (path === `/api/trips/${tripResponse.id}`) {
+      detailsReads++
+      return Response.json(current)
+    }
+    if (path === '/api/trips') {
+      listReads++
+      return Response.json(httpPage([{ ...current, routeCount: 2 }]))
+    }
+    if (path.endsWith('/status-history')) historyReads++
+    return tripFixtureResponse(req)
+  })
+  const { result } = renderHook(
+    () => ({
+      details: useGetTripByIdQuery(tripResponse.id),
+      list: useGetTripsQuery({}),
+      history: useGetTripTimelineQuery(tripResponse.id),
+      change: useChangeTripStatusMutation(),
+    }),
+    { wrapper },
+  )
+  await waitFor(() =>
+    expect(
+      result.current.details.isSuccess &&
+        result.current.list.isSuccess &&
+        result.current.history.isSuccess,
+    ).toBe(true),
+  )
+  await act(async () => {
+    expect(
+      await result.current.change[0]({
+        id: tripResponse.id,
+        status: 'intransit',
+      }).unwrap(),
+    ).toMatchObject({ status: 'intransit', date: '2026-12-10' })
+  })
+  await waitFor(() => {
+    expect(result.current.details.data?.status).toBe('intransit')
+    expect(result.current.list.data?.items[0].status).toBe('intransit')
+    expect([detailsReads, listReads, historyReads]).toEqual([2, 2, 2])
+  })
+})
+
+it('preserves omitted resource fields and transmits explicit null in PATCH', async () => {
+  const sent: unknown[] = []
+  fetch.mockImplementation(async (input) => {
+    const req = input as Request
+    sent.push(await req.json())
+    return Response.json({
+      ...tripResponse,
+      driver: null,
+      vehicle: null,
+      status: 'created',
+    })
+  })
+  const { result } = renderHook(() => useUpdateTripMutation(), { wrapper })
+  await act(async () => {
+    await result.current[0]({
+      id: tripResponse.id,
+      changes: { comment: null },
+    }).unwrap()
+  })
+  await act(async () => {
+    await result.current[0]({
+      id: tripResponse.id,
+      changes: { driverId: null },
+    }).unwrap()
+  })
+  expect(sent).toEqual([{ comment: null }, { driverId: null }])
+  expect(result.current[1].data).toMatchObject({
+    driver: null,
+    vehicle: null,
+    status: 'created',
+  })
 })

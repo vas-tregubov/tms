@@ -6,6 +6,7 @@ import request from 'supertest';
 import type { App } from 'supertest/types';
 import { DataSource } from 'typeorm';
 
+import { TripResourceAssignment1799280000000 } from '../src/infrastructure/database/migrations/1799280000000-TripResourceAssignment';
 import { AppModule } from '../src/app.module';
 import { UpdateDirectoryModel1799107200000 } from '../src/infrastructure/database/migrations/1799107200000-UpdateDirectoryModel';
 import { createDatabaseOptions } from '../src/infrastructure/database/database.config';
@@ -55,6 +56,7 @@ describe('Trips HTTP API (PostgreSQL)', () => {
         CreateStatusHistory1798934400000,
         EnsureStatusHistoryChecks1799020800000,
         UpdateDirectoryModel1799107200000,
+        TripResourceAssignment1799280000000,
       ],
     });
     await source.initialize();
@@ -175,7 +177,7 @@ describe('Trips HTTP API (PostgreSQL)', () => {
     expect(trip.routes.every((route) => route.status === 'assigned')).toBe(
       true,
     );
-    expect(Object.keys(trip.driver).sort()).toEqual([
+    expect(Object.keys(trip.driver!).sort()).toEqual([
       'code',
       'firstName',
       'id',
@@ -184,7 +186,7 @@ describe('Trips HTTP API (PostgreSQL)', () => {
       'phone',
       'status',
     ]);
-    expect(trip.vehicle.maxVolumeM3).toBe(12.5);
+    expect(trip.vehicle!.maxVolumeM3).toBe(12.5);
     await source.destroy();
     await source.initialize();
     expect(
@@ -557,5 +559,400 @@ describe('Trips HTTP API (PostgreSQL)', () => {
         .expect(200)
     ).body as TripResponse;
     expect(unchanged).toMatchObject(updated.body as TripResponse);
+  });
+  it.each([
+    [undefined, undefined],
+    [null, null],
+    ['driver', null],
+    [null, 'vehicle'],
+  ])(
+    'plans a Trip with optional resources (%s, %s)',
+    async (driverChoice, vehicleChoice) => {
+      const trip = await create({
+        driverId: driverChoice === 'driver' ? driver.id : driverChoice,
+        vehicleId: vehicleChoice === 'vehicle' ? vehicle.id : vehicleChoice,
+      });
+      expect(trip.status).toBe('created');
+      expect(trip.driver?.id ?? null).toBe(driverChoice ? driver.id : null);
+      expect(trip.vehicle?.id ?? null).toBe(vehicleChoice ? vehicle.id : null);
+      expect(trip.routes.every((route) => route.status === 'assigned')).toBe(
+        true,
+      );
+      const list = await request(app.getHttpServer())
+        .get('/api/trips')
+        .expect(200);
+      expect(list.body).toMatchObject({
+        total: 1,
+        items: [{ id: trip.id, status: 'created' }],
+      });
+      const history = await request(app.getHttpServer())
+        .get(`/api/trips/${trip.id}/status-history`)
+        .expect(200);
+      expect(history.body).toMatchObject({
+        total: 1,
+        items: [{ status: 'created', author: 'System' }],
+      });
+      await request(app.getHttpServer())
+        .patch(`/api/trips/${trip.id}/status`)
+        .send({ status: 'intransit' })
+        .expect(409);
+      await request(app.getHttpServer())
+        .patch(`/api/trips/${trip.id}/status`)
+        .send({ status: 'assigned' })
+        .expect(409);
+    },
+  );
+
+  it('assigns and clears resources automatically, keeping Route statuses independent', async () => {
+    const trip = await create({ driverId: null, vehicleId: null });
+    const patch = (body: object) =>
+      request(app.getHttpServer()).patch(`/api/trips/${trip.id}`).send(body);
+    expect(
+      (await patch({ driverId: driver.id }).expect(200)).body,
+    ).toMatchObject({ status: 'created' });
+    expect(
+      (await patch({ vehicleId: vehicle.id }).expect(200)).body,
+    ).toMatchObject({ status: 'assigned' });
+    await patch({ comment: 'No status event' }).expect(200);
+    expect((await patch({ driverId: null }).expect(200)).body).toMatchObject({
+      status: 'created',
+      driver: null,
+    });
+    expect((await patch({ vehicleId: null }).expect(200)).body).toMatchObject({
+      status: 'created',
+      vehicle: null,
+    });
+    await patch({ driverId: driver.id, vehicleId: vehicle.id }).expect(200);
+    const history = await request(app.getHttpServer())
+      .get(`/api/trips/${trip.id}/status-history`)
+      .expect(200);
+    expect(history.body).toMatchObject({
+      total: 4,
+      items: [
+        { status: 'created' },
+        { status: 'assigned' },
+        { status: 'created' },
+        { status: 'assigned' },
+      ],
+    });
+  });
+
+  it.each(['driver', 'vehicle'] as const)(
+    'checks a lone %s reservation on creation and editing',
+    async (resource) => {
+      await create({
+        driverId: resource === 'driver' ? driver.id : null,
+        vehicleId: resource === 'vehicle' ? vehicle.id : null,
+      });
+      const conflict = await request(app.getHttpServer())
+        .post('/api/trips')
+        .send(
+          payload({
+            routeIds: [ids[2]],
+            driverId: resource === 'driver' ? driver.id : null,
+            vehicleId: resource === 'vehicle' ? vehicle.id : null,
+          }),
+        )
+        .expect(409);
+      expect(conflict.body).toMatchObject({
+        code: resource === 'driver' ? 'DRIVER_BUSY' : 'VEHICLE_BUSY',
+      });
+      const planned = await create({
+        driverId: null,
+        vehicleId: null,
+        routeIds: [ids[2]],
+      });
+      await request(app.getHttpServer())
+        .patch(`/api/trips/${planned.id}`)
+        .send({
+          [`${resource}Id`]: resource === 'driver' ? driver.id : vehicle.id,
+        })
+        .expect(409);
+      expect(
+        await source
+          .getRepository(TripEntity)
+          .findOneByOrFail({ id: planned.id }),
+      ).toMatchObject({ driverId: null, vehicleId: null, status: 'created' });
+    },
+  );
+
+  it('serializes concurrent assignment of the two missing resources', async () => {
+    const trip = await create({ driverId: null, vehicleId: null });
+    await Promise.all([
+      request(app.getHttpServer())
+        .patch(`/api/trips/${trip.id}`)
+        .send({ driverId: driver.id })
+        .expect(200),
+      request(app.getHttpServer())
+        .patch(`/api/trips/${trip.id}`)
+        .send({ vehicleId: vehicle.id })
+        .expect(200),
+    ]);
+    expect(
+      await source.getRepository(TripEntity).findOneByOrFail({ id: trip.id }),
+    ).toMatchObject({
+      driverId: driver.id,
+      vehicleId: vehicle.id,
+      status: 'assigned',
+    });
+    const history = await request(app.getHttpServer())
+      .get(`/api/trips/${trip.id}/status-history`)
+      .expect(200);
+    expect(history.body).toMatchObject({ total: 2 });
+  });
+
+  it('enforces the lifecycle, idempotency, completion prerequisites and edit restrictions', async () => {
+    const trip = await create();
+    const change = (status: string) =>
+      request(app.getHttpServer())
+        .patch(`/api/trips/${trip.id}/status`)
+        .send({ status });
+    await change('completed').expect(409);
+    await change('created').expect(409);
+    await Promise.all([
+      change('intransit').expect(200),
+      change('intransit').expect(200),
+    ]);
+    expect(
+      (await source.getRepository(RouteEntity).find())
+        .filter((route) => trip.routes.some(({ id }) => id === route.id))
+        .every((route) => route.status === 'assigned'),
+    ).toBe(true);
+    await change('assigned').expect(409);
+    await change('completed').expect(409);
+    await request(app.getHttpServer())
+      .patch(`/api/trips/${trip.id}`)
+      .send({ driverId: null })
+      .expect(409);
+    await source
+      .getRepository(RouteEntity)
+      .update(ids[0], { status: 'completed' });
+    await change('completed').expect(409);
+    await source
+      .getRepository(RouteEntity)
+      .update(ids[1], { status: 'completed' });
+    expect(
+      (await source.getRepository(TripEntity).findOneByOrFail({ id: trip.id }))
+        .status,
+    ).toBe('intransit');
+    await Promise.all([
+      change('completed').expect(200),
+      change('completed').expect(200),
+    ]);
+    await change('intransit').expect(409);
+    await request(app.getHttpServer())
+      .patch(`/api/trips/${trip.id}`)
+      .send({ comment: 'Forbidden' })
+      .expect(409);
+    const history = await request(app.getHttpServer())
+      .get(`/api/trips/${trip.id}/status-history`)
+      .expect(200);
+    expect(history.body).toMatchObject({
+      total: 3,
+      items: [
+        { status: 'assigned' },
+        { status: 'intransit' },
+        { status: 'completed' },
+      ],
+    });
+    const routeHistory = await request(app.getHttpServer())
+      .get(`/api/routes/${ids[0]}/status-history`)
+      .expect(200);
+    expect(routeHistory.body).toMatchObject({ total: 1 });
+  });
+
+  it('validates status requests and reports missing Trips', async () => {
+    const trip = await create();
+    for (const body of [
+      {},
+      { status: null },
+      { status: 'unknown' },
+      { status: 'intransit', author: 'forged' },
+    ]) {
+      await request(app.getHttpServer())
+        .patch(`/api/trips/${trip.id}/status`)
+        .send(body)
+        .expect(400);
+    }
+    await request(app.getHttpServer())
+      .patch(`/api/trips/${randomUUID()}/status`)
+      .send({ status: 'intransit' })
+      .expect(404);
+    await request(app.getHttpServer())
+      .patch('/api/trips/not-a-uuid/status')
+      .send({ status: 'intransit' })
+      .expect(400);
+  });
+
+  it('rolls back manual transitions when history insertion fails', async () => {
+    const trip = await create();
+    await source.query(
+      "ALTER TABLE trip_status_history ADD CONSTRAINT test_history_failure CHECK (to_status <> 'intransit') NOT VALID",
+    );
+    try {
+      await request(app.getHttpServer())
+        .patch(`/api/trips/${trip.id}/status`)
+        .send({ status: 'intransit' })
+        .expect(400);
+      expect(
+        (
+          await source
+            .getRepository(TripEntity)
+            .findOneByOrFail({ id: trip.id })
+        ).status,
+      ).toBe('assigned');
+    } finally {
+      await source.query(
+        'ALTER TABLE trip_status_history DROP CONSTRAINT test_history_failure',
+      );
+    }
+    const history = await request(app.getHttpServer())
+      .get(`/api/trips/${trip.id}/status-history`)
+      .expect(200);
+    expect(history.body).toMatchObject({ total: 1 });
+  });
+
+  it('rolls back creation and automatic assignment when history insertion fails', async () => {
+    await source.query(
+      "ALTER TABLE trip_status_history ADD CONSTRAINT test_history_failure CHECK (to_status <> 'assigned') NOT VALID",
+    );
+    try {
+      await request(app.getHttpServer())
+        .post('/api/trips')
+        .send(payload())
+        .expect(400);
+      expect(await source.getRepository(TripEntity).count()).toBe(0);
+      expect(await source.getRepository(TripRouteEntity).count()).toBe(0);
+      expect(
+        await source.query('SELECT * FROM route_status_history'),
+      ).toHaveLength(0);
+      const trip = await create({ vehicleId: null });
+      await request(app.getHttpServer())
+        .patch(`/api/trips/${trip.id}`)
+        .send({ vehicleId: vehicle.id })
+        .expect(400);
+      expect(
+        await source.getRepository(TripEntity).findOneByOrFail({ id: trip.id }),
+      ).toMatchObject({ status: 'created', vehicleId: null });
+    } finally {
+      await source.query(
+        'ALTER TABLE trip_status_history DROP CONSTRAINT test_history_failure',
+      );
+    }
+  });
+  it.each(['driver', 'vehicle'] as const)(
+    'serializes competing partial %s bookings',
+    async (resource) => {
+      const changes = {
+        driverId: resource === 'driver' ? driver.id : null,
+        vehicleId: resource === 'vehicle' ? vehicle.id : null,
+      };
+      const responses = await Promise.all([
+        request(app.getHttpServer())
+          .post('/api/trips')
+          .send(payload({ ...changes, routeIds: [ids[0]] })),
+        request(app.getHttpServer())
+          .post('/api/trips')
+          .send(payload({ ...changes, routeIds: [ids[1]] })),
+      ]);
+      expect(responses.map(({ status }) => status).sort()).toEqual([201, 409]);
+      expect(await source.getRepository(TripEntity).count()).toBe(1);
+      expect(
+        await source.query('SELECT * FROM trip_status_history'),
+      ).toHaveLength(1);
+    },
+  );
+
+  it('keeps planned Route composition assigned and returns removed Routes to created', async () => {
+    const trip = await create({ driverId: null, vehicleId: null });
+    const updated = await request(app.getHttpServer())
+      .patch(`/api/trips/${trip.id}`)
+      .send({ routeIds: [ids[2]] })
+      .expect(200);
+    expect(updated.body).toMatchObject({
+      status: 'created',
+      routes: [{ id: ids[2], status: 'assigned' }],
+    });
+    expect(
+      (await source.getRepository(RouteEntity).findOneByOrFail({ id: ids[0] }))
+        .status,
+    ).toBe('created');
+    const before = await source.query<unknown[]>(
+      'SELECT * FROM trip_status_history',
+    );
+    const row = await source
+      .getRepository(TripEntity)
+      .findOneByOrFail({ id: trip.id });
+    await request(app.getHttpServer())
+      .patch(`/api/trips/${trip.id}/status`)
+      .send({ status: 'created' })
+      .expect(200);
+    expect(
+      await source.getRepository(TripEntity).findOneByOrFail({ id: trip.id }),
+    ).toEqual(row);
+    expect(await source.query('SELECT * FROM trip_status_history')).toEqual(
+      before,
+    );
+  });
+
+  it('rolls back resource clearing and Route composition when automatic history fails', async () => {
+    const trip = await create();
+    await source.query(
+      "ALTER TABLE trip_status_history ADD CONSTRAINT test_history_failure CHECK (to_status <> 'created') NOT VALID",
+    );
+    try {
+      await request(app.getHttpServer())
+        .patch(`/api/trips/${trip.id}`)
+        .send({ driverId: null, routeIds: [ids[2]] })
+        .expect(400);
+      expect(
+        await source.getRepository(TripEntity).findOneByOrFail({ id: trip.id }),
+      ).toMatchObject({ status: 'assigned', driverId: driver.id });
+      const memberships = await source
+        .getRepository(TripRouteEntity)
+        .find({ where: { tripId: trip.id }, order: { position: 'ASC' } });
+      expect(memberships.map(({ routeId }) => routeId)).toEqual([
+        ids[1],
+        ids[0],
+      ]);
+      expect(
+        (
+          await source
+            .getRepository(RouteEntity)
+            .findOneByOrFail({ id: ids[2] })
+        ).status,
+      ).toBe('created');
+      expect(
+        await source.query('SELECT * FROM route_status_history'),
+      ).toHaveLength(2);
+    } finally {
+      await source.query(
+        'ALTER TABLE trip_status_history DROP CONSTRAINT test_history_failure',
+      );
+    }
+  });
+
+  it('serializes resource clearing against execution start', async () => {
+    const trip = await create();
+    const [clear, start] = await Promise.all([
+      request(app.getHttpServer())
+        .patch(`/api/trips/${trip.id}`)
+        .send({ driverId: null }),
+      request(app.getHttpServer())
+        .patch(`/api/trips/${trip.id}/status`)
+        .send({ status: 'intransit' }),
+    ]);
+    expect([clear.status, start.status].sort()).toEqual([200, 409]);
+    const persisted = await source
+      .getRepository(TripEntity)
+      .findOneByOrFail({ id: trip.id });
+    expect(persisted).toMatchObject(
+      clear.status === 200
+        ? { status: 'created', driverId: null }
+        : { status: 'intransit', driverId: driver.id },
+    );
+    expect(
+      await source.query('SELECT * FROM trip_status_history'),
+    ).toHaveLength(2);
   });
 });

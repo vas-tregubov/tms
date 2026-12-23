@@ -11,6 +11,7 @@ import { PointEntity } from '../../modules/points/point.entity';
 import { RouteEntity } from '../../modules/routes/route.entity';
 import { TripRouteEntity } from '../../modules/trips/trip-route.entity';
 import { TripEntity } from '../../modules/trips/trip.entity';
+import { UserEntity } from '../../modules/users/user.entity';
 import { VehicleEntity } from '../../modules/vehicles/vehicle.entity';
 
 export const readDatabaseOptions = (
@@ -46,6 +47,7 @@ export const readDatabaseOptions = (
       RouteEntity,
       DriverEntity,
       VehicleEntity,
+      UserEntity,
       TripEntity,
       TripRouteEntity,
     ],

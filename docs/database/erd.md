@@ -13,6 +13,15 @@ erDiagram
     routes ||--o{ route_status_history : records
     trips ||--o{ trip_status_history : records
 
+    users {
+        uuid id PK
+        varchar first_name
+        varchar last_name
+        varchar middle_name "nullable"
+        varchar phone
+        varchar email UK "case-insensitive"
+        varchar role "dispatcher or admin; no default"
+    }
     drivers {
         text code UK
         uuid id PK
@@ -128,6 +137,17 @@ erDiagram
   may be shared.
 - Coordinate pairs are both null or both present, with latitude in [-90, 90]
   and longitude in [-180, 180].
+
+## User constraints
+
+Users have no relationships yet. The `users_role` CHECK permits only `dispatcher`
+and `admin`; `role` has no default and must be supplied explicitly. Role does not
+define permissions. All columns except `middle_name` are `NOT NULL`.
+The `users_email_unique` expression index on `lower(email)` enforces
+case-insensitive uniqueness, including concurrent writes. The application trims
+and lowercases email and rejects blank required strings; SQL does not validate
+name, phone or email content. Phone numbers are not unique. Use `UsersRepository.create` for
+application writes; direct SQL/ORM writes bypass normalization and validation.
 
 ## Directory constraints
 

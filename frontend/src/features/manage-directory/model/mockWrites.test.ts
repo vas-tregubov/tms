@@ -251,3 +251,79 @@ it('keeps local codes and field patches when server codes and other fields chang
   expect(createMockDriver(driver).code).toBe('В-LOCAL-0002')
   expect(createMockVehicle(vehicle).code).toBe('ТС-LOCAL-0002')
 })
+
+it('drops edited server rows absent from a successful snapshot and retains local creations', () => {
+  const driver = {
+    id: 'gone',
+    code: 'В-0001',
+    firstName: 'Иван',
+    lastName: 'Иванов',
+    middleName: null,
+    phone: '1234567',
+    status: 'available' as const,
+  }
+  const vehicle = {
+    id: 'gone',
+    code: 'ТС-0001',
+    registrationNumber: 'TEST-0001',
+    type: 'Фургон',
+    maxWeightKg: 1,
+    maxVolumeM3: 1,
+    status: 'available' as const,
+  }
+  initializeMockDrivers([driver])
+  initializeMockVehicles([vehicle])
+  updateMockDriver(driver.id, { phone: '7654321' })
+  updateMockVehicle(vehicle.id, { type: 'Van' })
+  const localDriver = createMockDriver(driver)
+  const localVehicle = createMockVehicle(vehicle)
+  initializeMockDrivers([])
+  initializeMockVehicles([])
+  expect(readMockDrivers({ page: 1, limit: 5 })).toMatchObject({
+    total: 1,
+    items: [localDriver],
+  })
+  expect(readMockVehicles({ page: 1, limit: 5 })).toMatchObject({
+    total: 1,
+    items: [localVehicle],
+  })
+})
+
+it('matches vehicle fields separately and driver fields with SQL concat_ws null semantics', () => {
+  initializeMockVehicles([
+    {
+      id: 'v',
+      code: 'ТС-0001',
+      registrationNumber: 'TEST-0001',
+      type: 'Фургон',
+      maxWeightKg: 1,
+      maxVolumeM3: 1,
+      status: 'available',
+    },
+  ])
+  const vehicles = (search: string) =>
+    readMockVehicles({ page: 1, limit: 5, search })!.total
+  expect(vehicles('TEST-0001 Фургон')).toBe(0)
+  expect(vehicles('тест')).toBe(0)
+  expect(vehicles(' test-0001 ')).toBe(1)
+  expect(vehicles('фургон')).toBe(1)
+  expect(vehicles('ТС-0001 TEST')).toBe(0)
+  expect(vehicles('')).toBe(1)
+  initializeMockDrivers([
+    {
+      id: 'd',
+      code: 'В-0001',
+      lastName: 'Иванов',
+      firstName: 'Иван',
+      middleName: null,
+      phone: '1234567',
+      status: 'available',
+    },
+  ])
+  const drivers = (search: string) =>
+    readMockDrivers({ page: 1, limit: 5, search })!.total
+  expect(drivers('Иванов Иван')).toBe(1)
+  expect(drivers('Иван 1234567')).toBe(1)
+  expect(drivers('Иван  1234567')).toBe(0)
+  expect(drivers('%')).toBe(0)
+})

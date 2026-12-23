@@ -11,13 +11,8 @@ let sequence = 0
 export const hasMockDriverWrites = () => created.length > 0 || edits.size > 0
 export const initializeMockDrivers = (items: Driver[]) => {
   // Refresh server records while retaining only explicitly edited fields and local additions.
-  const ids = new Set(items.map((item) => item.id))
-  const missingEdits = (records ?? []).filter(
-    (item) => edits.has(item.id) && !ids.has(item.id),
-  )
   records = [
     ...items.map((item) => ({ ...item, ...edits.get(item.id) })),
-    ...missingEdits,
     ...created,
   ]
 }
@@ -31,6 +26,7 @@ export const readMockDrivers = (params: {
   const filtered = records
     .filter((row) =>
       [row.code, row.lastName, row.firstName, row.middleName, row.phone]
+        .filter((field) => field !== null)
         .join(' ')
         .toLocaleLowerCase('ru')
         .includes(search),

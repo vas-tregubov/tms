@@ -11,13 +11,8 @@ let sequence = 0
 export const hasMockVehicleWrites = () => created.length > 0 || edits.size > 0
 export const initializeMockVehicles = (items: Vehicle[]) => {
   // Refresh server records while retaining only explicitly edited fields and local additions.
-  const ids = new Set(items.map((item) => item.id))
-  const missingEdits = (records ?? []).filter(
-    (item) => edits.has(item.id) && !ids.has(item.id),
-  )
   records = [
     ...items.map((item) => ({ ...item, ...edits.get(item.id) })),
-    ...missingEdits,
     ...created,
   ]
 }
@@ -30,10 +25,9 @@ export const readMockVehicles = (params: {
   const search = params.search?.trim().toLocaleLowerCase('ru') ?? ''
   const filtered = records
     .filter((row) =>
-      [row.code, row.registrationNumber, row.type]
-        .join(' ')
-        .toLocaleLowerCase('ru')
-        .includes(search),
+      [row.code, row.registrationNumber, row.type].some((field) =>
+        field.toLocaleLowerCase('ru').includes(search),
+      ),
     )
     .sort(
       (a, b) =>

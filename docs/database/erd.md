@@ -136,7 +136,7 @@ erDiagram
   constraints require exactly one specialization matching `points.type`.
 - Route endpoints reference `points.id`. Route acceptance times are minute
   precision; seconds must be zero.
-- Vehicle registration is unique among non-archived records; Driver phone numbers
+- Vehicle registration is case-insensitively unique among non-archived records; Driver phone numbers
   may be shared.
 - Coordinate pairs are both null or both present, with latitude in [-90, 90]
   and longitude in [-180, 180].
@@ -161,6 +161,15 @@ application writes; direct SQL/ORM writes bypass normalization and validation.
 - Applying or reverting the directory migration requires all four tables to be
   empty, including archived records.
 
+Vehicle capacities are nonnegative. Weight uses PostgreSQL `integer` (up to
+2147483647 kg). Volume uses finite `numeric`, including fractional values.
+Registration numbers are trimmed before persistence, including existing archived records.
+A database CHECK enforces trimmed nonblank numbers. The active registration index
+uses `lower(registration_number)`. The normalization migration refuses blank numbers
+or active duplicates after trimming and case folding before changing any rows.
+Rollback removes the CHECK but cannot restore removed whitespace.
+The vehicle constraints migration stops on existing negative capacities or
+case-insensitive active registration duplicates, leaving records unchanged.
 ## Trip resource migration
 
 `1799280000000-TripResourceAssignment` drops the two resource NOT NULL constraints,

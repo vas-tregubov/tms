@@ -10,10 +10,75 @@ import {
   UsersRepository,
 } from '../src/modules/users/users.repository';
 
+// Ownership is granted only after verifying the connection and creating this schema.
+const schemaLifecycle = (source: DataSource, schema: string) => {
+  let owned = false;
+  return {
+    async create() {
+      const identity = await source.query<{ name: string }[]>(
+        'SELECT current_database() AS name',
+      );
+      if (identity[0]?.name !== 'tms_test')
+        throw new Error(
+          'Persistence tests require a verified tms_test connection',
+        );
+      await source.query(`CREATE SCHEMA "${schema}"`);
+      owned = true;
+    },
+    async cleanup() {
+      if (!source.isInitialized) return;
+      try {
+        if (owned) await source.query(`DROP SCHEMA "${schema}" CASCADE`);
+      } finally {
+        await source.destroy();
+      }
+    },
+  };
+};
+
+// Mock the connection: these failure paths never connect to any database.
+describe('User test schema cleanup guard', () => {
+  it.each([
+    'wrong database',
+    'identity query failure',
+    'schema creation failure',
+  ])(
+    'releases the connection without dropping a schema after %s',
+    async (failure) => {
+      const source = new DataSource({ type: 'postgres' });
+      Object.defineProperty(source, 'isInitialized', { value: true });
+      const query = jest.spyOn(source, 'query');
+      if (failure === 'identity query failure')
+        query.mockRejectedValueOnce(new Error('identity failed'));
+      else
+        query.mockResolvedValueOnce([
+          {
+            name:
+              failure === 'wrong database' ? 'unexpected_database' : 'tms_test',
+          },
+        ]);
+      if (failure === 'schema creation failure')
+        query.mockRejectedValueOnce(new Error('creation failed'));
+      const destroy = jest.spyOn(source, 'destroy').mockResolvedValue();
+      const lifecycle = schemaLifecycle(source, 'user_test_guard');
+      try {
+        await expect(lifecycle.create()).rejects.toThrow();
+      } finally {
+        await lifecycle.cleanup();
+      }
+      expect(
+        query.mock.calls.some(([sql]) => sql.includes('DROP SCHEMA')),
+      ).toBe(false);
+      expect(destroy).toHaveBeenCalledTimes(1);
+    },
+  );
+});
+
 describe('User persistence (PostgreSQL)', () => {
   const schema = `user_persistence_${randomUUID().replaceAll('-', '')}`;
   let source: DataSource;
   let users: UsersRepository;
+  let lifecycle: ReturnType<typeof schemaLifecycle> | undefined;
   const input = (changes: Partial<CreateUserInput> = {}): CreateUserInput => ({
     firstName: 'Ivan',
     lastName: 'Petrov',
@@ -34,11 +99,9 @@ describe('User persistence (PostgreSQL)', () => {
       extra: { options: `-c search_path=${schema},public` },
       migrations: [CreateUsers1799193600000],
     });
+    lifecycle = schemaLifecycle(source, schema);
     await source.initialize();
-    expect(await source.query('SELECT current_database() AS name')).toEqual([
-      { name: 'tms_test' },
-    ]);
-    await source.query(`CREATE SCHEMA "${schema}"`);
+    await lifecycle.create();
     await source.runMigrations();
     await source.undoLastMigration();
     const runner = source.createQueryRunner();
@@ -52,13 +115,7 @@ describe('User persistence (PostgreSQL)', () => {
   });
 
   afterAll(async () => {
-    if (source?.isInitialized) {
-      try {
-        await source.query(`DROP SCHEMA "${schema}" CASCADE`);
-      } finally {
-        await source.destroy();
-      }
-    }
+    await lifecycle?.cleanup();
   });
   beforeEach(async () => {
     await source.getRepository(UserEntity).clear();
@@ -117,6 +174,47 @@ describe('User persistence (PostgreSQL)', () => {
         driverError: { code: role == null ? '23502' : '23514' },
       });
       expect(await source.getRepository(UserEntity).count()).toBe(0);
+    },
+  );
+
+  it.each([
+    'иван@example.com',
+    'ivan@пример.com',
+    'İvan@example.com',
+    'Kate@example.com',
+    'plain-address',
+    'a..b@example.com',
+    '.a@example.com',
+    'a@-example.com',
+    'a b@example.com',
+    'a\u0000b@example.com',
+  ])(
+    'rejects unsupported or malformed email %s before persistence',
+    async (email) => {
+      const getRepository = jest.spyOn(source, 'getRepository');
+      try {
+        await expect(users.create(input({ email }))).rejects.toThrow(TypeError);
+        expect(getRepository).not.toHaveBeenCalled();
+      } finally {
+        getRepository.mockRestore();
+      }
+    },
+  );
+
+  it.each([
+    'Test.User-123_tag+dispatch@example-domain.com',
+    "o'connor@example.com",
+    '123@example.org',
+  ])(
+    'persists valid ASCII email %s and rejects its case variant',
+    async (email) => {
+      const saved = await users.create(input({ email: `  ${email}  ` }));
+      expect((await users.findById(saved.id))?.email).toBe(email.toLowerCase());
+      await expect(
+        users.create(input({ email: email.toUpperCase() })),
+      ).rejects.toMatchObject({
+        driverError: { code: '23505' },
+      });
     },
   );
 

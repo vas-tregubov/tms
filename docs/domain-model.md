@@ -66,7 +66,7 @@ These values are independent; neither is derived from the other.
 - `lastName`: string
 - `middleName`: string (optional)
 - `phone`: string
-- `email`: string
+- `email`: string (valid ASCII email address; internationalized addresses are unsupported)
 - `role`: UserRole (`dispatcher` | `admin`, required, no default)
 
 Role is stored explicitly and does not grant permissions. Email is reserved as a

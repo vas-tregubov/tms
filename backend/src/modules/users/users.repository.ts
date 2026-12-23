@@ -1,4 +1,5 @@
 import { Injectable } from '@nestjs/common';
+import { isEmail } from 'class-validator';
 import { DataSource } from 'typeorm';
 
 import type { UserRole } from './user-role';
@@ -28,6 +29,13 @@ export class UsersRepository {
     if (input.role !== 'dispatcher' && input.role !== 'admin')
       throw new TypeError('role must be dispatcher or admin');
 
+    const email = input.email.trim();
+    if (
+      Array.from(email).some((character) => character.charCodeAt(0) > 127) ||
+      !isEmail(email, { allow_utf8_local_part: false })
+    )
+      throw new TypeError('email must be a valid ASCII email address');
+
     const repository = this.source.getRepository(UserEntity);
     return repository.save(
       repository.create({
@@ -35,7 +43,7 @@ export class UsersRepository {
         lastName: input.lastName,
         middleName: input.middleName ?? null,
         phone: input.phone,
-        email: input.email.trim().toLowerCase(),
+        email: email.toLowerCase(),
         role: input.role,
       }),
     );

@@ -2,7 +2,11 @@ import type { CreateTripInput } from '@/entities/trip'
 
 import { tripInstant } from '@/shared/lib/date-time'
 
-export type TripDraft = CreateTripInput & { endDate: string; comment: string }
+export type TripDraft = Omit<CreateTripInput, 'driverId' | 'vehicleId'> & {
+  driverId: string
+  vehicleId: string
+  comment: string
+}
 export type TripDraftErrors = Partial<Record<keyof TripDraft, string>>
 export const validateTripDraft = (draft: TripDraft): TripDraftErrors => {
   const errors: TripDraftErrors = {}
@@ -36,7 +40,5 @@ export const validateTripDraft = (draft: TripDraft): TripDraftErrors => {
     }
   }
   if (!draft.routeIds.length) errors.routeIds = 'Добавьте хотя бы один маршрут'
-  if (!draft.driverId) errors.driverId = 'Выберите водителя'
-  if (!draft.vehicleId) errors.vehicleId = 'Выберите транспортное средство'
   return errors
 }

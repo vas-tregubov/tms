@@ -12,10 +12,4 @@ export class UpdateTripDto extends CreateTripDto {
 
   @ValidateIf((_, value: unknown) => value !== undefined)
   declare routeIds: string[];
-
-  @ValidateIf((_, value: unknown) => value !== undefined)
-  declare driverId: string;
-
-  @ValidateIf((_, value: unknown) => value !== undefined)
-  declare vehicleId: string;
 }

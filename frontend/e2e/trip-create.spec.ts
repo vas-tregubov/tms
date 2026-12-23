@@ -169,8 +169,10 @@ test('persists multiday Trips, ordered Routes and comments through the real API 
   })
   expect(overlap.status()).toBe(409)
   expect((await overlap.json()).code).toBe('DRIVER_BUSY')
-  const start = await request.post(`${api}/__smoke/trips/${id}/start`)
-  expect(start.status()).toBe(204)
+  const start = await request.patch(`${api}/trips/${id}/status`, {
+    data: { status: 'intransit' },
+  })
+  expect(start.status()).toBe(200)
   const inTransit = (await (
     await request.get(`${api}/trips/${id}`)
   ).json()) as TripResponse
@@ -204,4 +206,122 @@ test('persists multiday Trips, ordered Routes and comments through the real API 
       .getByRole('region', { name: 'Статус маршрута', exact: true })
       .getByLabel('Изменить статус'),
   ).toHaveValue('assigned')
+})
+
+test('plans without resources, assigns and clears them, and changes status through the real UI', async ({
+  page,
+  request,
+}) => {
+  test.skip(
+    process.env.TRIP_SMOKE !== '1',
+    'Requires isolated tms_test smoke API',
+  )
+  const api = 'http://127.0.0.1:55441/api'
+  const drivers = (await (await request.get(`${api}/drivers`)).json()) as {
+    items: { id: string }[]
+  }
+  const vehicles = (await (await request.get(`${api}/vehicles`)).json()) as {
+    items: { id: string }[]
+  }
+  const routes = (await (
+    await request.get(`${api}/routes?status=created`)
+  ).json()) as { items: RouteSummary[] }
+  const route = routes.items[0]
+  await page.goto('/trips/new')
+  await page.getByLabel('Дата рейса', { exact: true }).fill('2026-12-14')
+  await page.getByLabel('Время начала', { exact: true }).fill('09:00')
+  await page.getByLabel('Время окончания', { exact: true }).fill('18:00')
+  await page
+    .getByRole('button', { name: 'Добавить маршрут', exact: true })
+    .click()
+  const picker = page.getByRole('dialog', { name: 'Добавить маршруты в рейс' })
+  await picker
+    .getByRole('checkbox', { name: `Выбрать ${route.number}`, exact: true })
+    .check()
+  await picker
+    .getByRole('button', { name: 'Добавить в рейс', exact: true })
+    .click()
+  await page
+    .getByRole('button', { name: 'Сохранить рейс', exact: true })
+    .click()
+  await page
+    .getByRole('dialog', { name: 'Рейс сохранён' })
+    .getByRole('button', { name: 'Открыть рейс' })
+    .click()
+  await expect(page).toHaveURL(/\/trips\/[0-9a-f-]{36}$/)
+  const id = page.url().split('/').at(-1)!
+  const status = page
+    .getByRole('region', { name: 'Статус рейса', exact: true })
+    .getByLabel('Изменить статус')
+  await expect(status).toHaveValue('created')
+  await expect(status).toBeDisabled()
+  const info = page.getByRole('region', {
+    name: 'Общая информация',
+    exact: true,
+  })
+  await expect(info.getByText('—', { exact: true })).toHaveCount(3)
+  await page.reload()
+  await expect(status).toHaveValue('created')
+
+  const edit = page.getByRole('dialog', { name: 'Редактирование рейса' })
+  await page.getByRole('button', { name: 'Редактировать', exact: true }).click()
+  await edit
+    .getByLabel('Водитель', { exact: true })
+    .selectOption(drivers.items[0].id)
+  await edit
+    .getByRole('button', { name: 'Сохранить изменения', exact: true })
+    .click()
+  await expect(edit).not.toBeVisible()
+  await expect(status).toHaveValue('created')
+
+  await page.getByRole('button', { name: 'Редактировать', exact: true }).click()
+  await edit
+    .getByLabel('Автомобиль', { exact: true })
+    .selectOption(vehicles.items[0].id)
+  await edit
+    .getByRole('button', { name: 'Сохранить изменения', exact: true })
+    .click()
+  await expect(edit).not.toBeVisible()
+  await expect(status).toHaveValue('assigned')
+
+  await page.getByRole('button', { name: 'Редактировать', exact: true }).click()
+  await edit
+    .getByLabel('Водитель', { exact: true })
+    .selectOption(drivers.items[1].id)
+  await edit.getByLabel('Автомобиль', { exact: true }).selectOption('')
+  await edit
+    .getByRole('button', { name: 'Сохранить изменения', exact: true })
+    .click()
+  await expect(edit).not.toBeVisible()
+  await expect(status).toHaveValue('created')
+  const cleared = (await (await request.get(`${api}/trips/${id}`)).json()) as {
+    driver: { id: string }
+    vehicle: null
+  }
+  expect(cleared.driver.id).toBe(drivers.items[1].id)
+  expect(cleared.vehicle).toBeNull()
+
+  await page.getByRole('button', { name: 'Редактировать', exact: true }).click()
+  await edit
+    .getByLabel('Автомобиль', { exact: true })
+    .selectOption(vehicles.items[1].id)
+  await edit
+    .getByRole('button', { name: 'Сохранить изменения', exact: true })
+    .click()
+  await expect(edit).not.toBeVisible()
+  await expect(status).toHaveValue('assigned')
+  await status.selectOption('intransit')
+  await expect(status).toHaveValue('intransit')
+  await expect(
+    page.getByRole('button', { name: 'Редактировать', exact: true }),
+  ).toBeDisabled()
+  await status.selectOption('completed')
+  await expect(page.getByRole('alert')).toContainText('Завершите все маршруты')
+  await expect(status).toHaveValue('intransit')
+  const unchangedRoute = (await (
+    await request.get(`${api}/routes/${route.id}`)
+  ).json()) as { status: string }
+  expect(unchangedRoute.status).toBe('assigned')
+  await page.reload()
+  await expect(status).toHaveValue('intransit')
 })

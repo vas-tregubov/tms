@@ -10,8 +10,8 @@ export type Trip = {
   date: string
   routes: RouteSummary[]
   endDate: string
-  driver: Driver
-  vehicle: Vehicle
+  driver: Driver | null
+  vehicle: Vehicle | null
   startTime: string
   endTime: string
   status: TripStatus

@@ -3,7 +3,7 @@ import type { Vehicle } from '@/entities/vehicle'
 
 import { baseApi, type Page, readAllPages } from '@/shared/api'
 
-import type { Trip } from '../model/types'
+import type { Trip, TripStatus } from '../model/types'
 import {
   tripFromResponse,
   type TripListParams,
@@ -56,6 +56,19 @@ const tripApi = baseApi
           ),
         providesTags: ['Trip'],
       }),
+      changeTripStatus: build.mutation<
+        Trip,
+        { id: string; status: TripStatus }
+      >({
+        query: ({ id, status }) => ({
+          url: `/trips/${encodeURIComponent(id)}/status`,
+          method: 'PATCH',
+          body: { status },
+        }),
+        transformResponse: tripFromResponse,
+        invalidatesTags: (result, error) =>
+          result || error?.status === 409 ? ['Trip'] : [],
+      }),
       updateTrip: build.mutation<
         Trip,
         { id: string; changes: UpdateTripRequest }
@@ -66,15 +79,17 @@ const tripApi = baseApi
           body: changes,
         }),
         transformResponse: tripFromResponse,
-        invalidatesTags: (result) => (result ? ['Trip'] : []),
+        invalidatesTags: (result, error) =>
+          result || error?.status === 409 ? ['Trip', 'Route'] : [],
       }),
     }),
   })
 
 export const {
-  useGetTripsQuery,
-  useGetTripReferencesQuery,
+  useChangeTripStatusMutation,
   useGetTripByIdQuery,
+  useGetTripReferencesQuery,
+  useGetTripsQuery,
   useGetTripTimelineQuery,
   useUpdateTripMutation,
 } = tripApi

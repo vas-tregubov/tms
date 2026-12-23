@@ -109,3 +109,24 @@ it('shows the Trips empty state for a successful empty API response without filt
   expect(screen.queryByRole('alert')).toBeNull()
   expect(screen.queryByText('Маршрутов пока нет')).toBeNull()
 })
+
+it.each([
+  [null, null],
+  [tripResponse.driver, null],
+  [null, tripResponse.vehicle],
+])('renders planned Trips with nullable resources', async (driver, vehicle) => {
+  fetch.mockImplementation(async () =>
+    Response.json(
+      httpPage([
+        { ...tripResponse, driver, vehicle, status: 'created', routeCount: 2 },
+      ]),
+    ),
+  )
+  renderPage('/trips?status=created')
+  await screen.findByRole('link', { name: tripResponse.number })
+  const table = screen.getByRole('table', { name: 'Рейсы' })
+  expect(table.textContent).toContain('Создан')
+  expect(table.textContent).toContain('—')
+  if (driver) expect(table.textContent).toContain('Иван Петров')
+  if (vehicle) expect(table.textContent).toContain('TEST-1')
+})

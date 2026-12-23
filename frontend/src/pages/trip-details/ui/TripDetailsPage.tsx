@@ -1,20 +1,22 @@
 import { skipToken } from '@reduxjs/toolkit/query'
-import { useState } from 'react'
+import { useRef, useState } from 'react'
 import { Link, useLocation, useNavigate, useParams } from 'react-router'
 
 import { formatDriverName, type Driver } from '@/entities/driver'
 import { useGetAllAvailableRoutesQuery } from '@/entities/route'
 import {
   getTripStatusOption,
-  useGetTripReferencesQuery,
+  type TripStatus,
+  useChangeTripStatusMutation,
   useGetTripByIdQuery,
+  useGetTripReferencesQuery,
   useGetTripTimelineQuery,
   useUpdateTripMutation,
 } from '@/entities/trip'
 import type { Vehicle } from '@/entities/vehicle'
-import { tripInstant } from '@/shared/lib/date-time'
 
 import EditIcon from '@/shared/assets/icons/edit.svg?react'
+import { tripInstant } from '@/shared/lib/date-time'
 import Breadcrumbs from '@/shared/ui/breadcrumbs'
 import Button from '@/shared/ui/button'
 import DateInput from '@/shared/ui/date-input'
@@ -25,8 +27,8 @@ import ResultIndicator from '@/shared/ui/result-indicator'
 import Select from '@/shared/ui/select'
 import StatusBadge from '@/shared/ui/status-badge'
 
-import TripRoutes from './TripRoutes'
 import TripHistory from './TripHistory'
+import TripRoutes from './TripRoutes'
 import TripTimeline from './TripTimeline'
 
 const TripDetailsPage = () => {
@@ -38,10 +40,14 @@ const TripDetailsPage = () => {
     endTime: string
     driverId: string
     vehicleId: string
+    originalDriverId: string
+    originalVehicleId: string
     routeIds: string[]
     comment: string
   } | null>(null)
   const [updateTrip, update] = useUpdateTripMutation()
+  const [changeTripStatus, statusChange] = useChangeTripStatusMutation()
+  const operationPending = useRef(false)
   const { tripId } = useParams<{ tripId: string }>()
   const { state } = useLocation()
   const tripsSearch: unknown = state?.tripsSearch
@@ -77,6 +83,54 @@ const TripDetailsPage = () => {
   }
   if (!trip) return null
   const status = getTripStatusOption(trip.status)
+  const isBusy = update.isLoading || statusChange.isLoading
+  const canEdit = trip.status === 'created' || trip.status === 'assigned'
+  const statusErrorCode =
+    statusChange.error && 'code' in statusChange.error
+      ? statusChange.error.code
+      : undefined
+  const statusError = !statusChange.isError
+    ? undefined
+    : statusErrorCode === 'ROUTES_NOT_COMPLETED'
+      ? 'Завершите все маршруты рейса перед завершением рейса.'
+      : statusErrorCode === 'INVALID_STATUS_TRANSITION'
+        ? 'Статус рейса изменился или переход недоступен. Проверьте актуальные данные.'
+        : statusChange.error &&
+            'status' in statusChange.error &&
+            statusChange.error.status === 404
+          ? 'Рейс больше не найден. Обновите страницу или вернитесь к списку рейсов.'
+          : 'Не удалось изменить статус рейса. Проверьте соединение и повторите попытку.'
+  const updateErrorCode =
+    update.error && 'code' in update.error ? update.error.code : undefined
+  const updateError =
+    updateErrorCode === 'DRIVER_BUSY'
+      ? 'Водитель занят в выбранном интервале. Измените водителя или время рейса.'
+      : updateErrorCode === 'VEHICLE_BUSY'
+        ? 'Транспортное средство занято в выбранном интервале. Измените машину или время рейса.'
+        : updateErrorCode === 'TRIP_STARTED'
+          ? 'Рейс уже начат или завершён. Редактирование недоступно.'
+          : updateErrorCode === 'ROUTE_ALREADY_ASSIGNED'
+            ? 'Один из маршрутов уже назначен. Проверьте состав рейса.'
+            : 'Не удалось сохранить рейс. Проверьте данные и соединение, затем повторите попытку.'
+  const requestStatusChange = (next: TripStatus) => {
+    if (
+      operationPending.current ||
+      isBusy ||
+      isEditing ||
+      query.isFetching ||
+      query.isError
+    )
+      return
+    operationPending.current = true
+    void changeTripStatus({ id: trip.id, status: next })
+      .unwrap()
+      .catch(() => {
+        /* The existing status control displays the API error. */
+      })
+      .finally(() => {
+        operationPending.current = false
+      })
+  }
   const information = [
     ['№ рейса', trip.number],
     ['Дата', trip.date.split('-').reverse().join('.')],
@@ -86,10 +140,12 @@ const TripDetailsPage = () => {
     ],
     ['Время начала (UTC)', trip.startTime],
     ['Время окончания (UTC)', trip.endTime],
-    ['Водитель', formatDriverName(trip.driver)],
+    ['Водитель', trip.driver ? formatDriverName(trip.driver) : '—'],
     [
       'Транспортное средство',
-      `${trip.vehicle.registrationNumber} · ${trip.vehicle.type}`,
+      trip.vehicle
+        ? `${trip.vehicle.registrationNumber} · ${trip.vehicle.type}`
+        : '—',
     ],
     ['Комментарий / особые условия', trip.comment || '—'],
   ]
@@ -133,21 +189,22 @@ const TripDetailsPage = () => {
           </div>
           <Button
             variant="secondary"
-            disabled={
-              trip.status === 'completed' || trip.status === 'intransit'
-            }
+            disabled={isBusy || query.isFetching || query.isError || !canEdit}
             onClick={() => {
               setDraft({
                 date: trip.date,
                 endDate: trip.endDate,
                 startTime: trip.startTime,
                 endTime: trip.endTime,
-                driverId: trip.driver.id,
-                vehicleId: trip.vehicle.id,
+                driverId: trip.driver?.id ?? '',
+                vehicleId: trip.vehicle?.id ?? '',
+                originalDriverId: trip.driver?.id ?? '',
+                originalVehicleId: trip.vehicle?.id ?? '',
                 routeIds: trip.routes.map(({ id }) => id),
                 comment: trip.comment ?? '',
               })
               update.reset()
+              statusChange.reset()
               setIsEditing(true)
             }}
             icon={<EditIcon className="size-5 shrink-0" />}
@@ -185,7 +242,21 @@ const TripDetailsPage = () => {
             ))}
           </dl>
         </section>
-        <TripTimeline status={trip.status} query={timeline} />
+        <TripTimeline
+          status={trip.status}
+          query={timeline}
+          disabled={
+            isEditing ||
+            isBusy ||
+            query.isFetching ||
+            query.isError ||
+            !trip.driver ||
+            !trip.vehicle
+          }
+          isChanging={statusChange.isLoading}
+          error={statusError}
+          onStatusChange={requestStatusChange}
+        />
       </div>
       <section
         aria-labelledby="trip-routes-title"
@@ -227,9 +298,17 @@ const TripDetailsPage = () => {
               Отмена
             </Button>
             <Button
-              disabled={update.isLoading}
+              disabled={isBusy || !canEdit || query.isFetching || query.isError}
               onClick={() => {
-                if (!draft) return
+                if (
+                  !draft ||
+                  operationPending.current ||
+                  isBusy ||
+                  !canEdit ||
+                  query.isFetching ||
+                  query.isError
+                )
+                  return
                 let startsAt: string, endsAt: string
                 try {
                   startsAt = tripInstant(draft.date, draft.startTime)
@@ -237,13 +316,18 @@ const TripDetailsPage = () => {
                 } catch {
                   return
                 }
+                operationPending.current = true
                 void updateTrip({
                   id: trip.id,
                   changes: {
                     startsAt,
                     endsAt,
-                    driverId: draft.driverId,
-                    vehicleId: draft.vehicleId,
+                    ...(draft.driverId !== draft.originalDriverId
+                      ? { driverId: draft.driverId || null }
+                      : {}),
+                    ...(draft.vehicleId !== draft.originalVehicleId
+                      ? { vehicleId: draft.vehicleId || null }
+                      : {}),
                     routeIds: draft.routeIds,
                     comment: draft.comment || null,
                   },
@@ -252,6 +336,9 @@ const TripDetailsPage = () => {
                   .then(() => setIsEditing(false))
                   .catch(() => {
                     /* Preserve the draft for retry. */
+                  })
+                  .finally(() => {
+                    operationPending.current = false
                   })
               }}
             >
@@ -307,6 +394,15 @@ const TripDetailsPage = () => {
                 setDraft({ ...draft, driverId: event.target.value })
               }
             >
+              <option value="">Не назначен</option>
+              {trip.driver &&
+                !references.data?.drivers.some(
+                  ({ id }) => id === trip.driver?.id,
+                ) && (
+                  <option value={trip.driver.id}>
+                    {formatDriverName(trip.driver)}
+                  </option>
+                )}
               {(references.data?.drivers ?? []).map((driver: Driver) => (
                 <option key={driver.id} value={driver.id}>
                   {formatDriverName(driver)}
@@ -321,6 +417,15 @@ const TripDetailsPage = () => {
                 setDraft({ ...draft, vehicleId: event.target.value })
               }
             >
+              <option value="">Не назначено</option>
+              {trip.vehicle &&
+                !references.data?.vehicles.some(
+                  ({ id }) => id === trip.vehicle?.id,
+                ) && (
+                  <option value={trip.vehicle.id}>
+                    {trip.vehicle.registrationNumber} · {trip.vehicle.type}
+                  </option>
+                )}
               {(references.data?.vehicles ?? []).map((vehicle: Vehicle) => (
                 <option key={vehicle.id} value={vehicle.id}>
                   {vehicle.registrationNumber} · {vehicle.type}
@@ -472,8 +577,7 @@ const TripDetailsPage = () => {
         )}
         {update.isError && (
           <p role="alert" className="mt-3 text-sm text-danger">
-            Не удалось сохранить рейс. Проверьте занятость ресурсов и
-            доступность маршрутов, затем повторите попытку.
+            {updateError}
           </p>
         )}
       </Modal>

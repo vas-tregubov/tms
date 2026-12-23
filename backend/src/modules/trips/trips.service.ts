@@ -8,6 +8,7 @@ import {
 } from '../../infrastructure/http/list-query.dto';
 import { RequestValidationException } from '../../infrastructure/http/request-validation.pipe';
 import type { RouteEntity } from '../routes/route.entity';
+import type { ChangeTripStatusDto } from './dto/change-trip-status.dto';
 import { CreateTripDto } from './dto/create-trip.dto';
 import { ListTripsQueryDto } from './dto/list-trips-query.dto';
 import { UpdateTripDto } from './dto/update-trip.dto';
@@ -23,16 +24,20 @@ const tripFields = (trip: TripEntity) => ({
   number: trip.number,
   startsAt: trip.startsAt.toISOString(),
   endsAt: trip.endsAt.toISOString(),
-  driver: {
-    id: trip.driver.id,
-    firstName: trip.driver.firstName,
-    lastName: trip.driver.lastName,
-    middleName: trip.driver.middleName,
-  },
-  vehicle: {
-    id: trip.vehicle.id,
-    registrationNumber: trip.vehicle.registrationNumber,
-  },
+  driver: trip.driver
+    ? {
+        id: trip.driver.id,
+        firstName: trip.driver.firstName,
+        lastName: trip.driver.lastName,
+        middleName: trip.driver.middleName,
+      }
+    : null,
+  vehicle: trip.vehicle
+    ? {
+        id: trip.vehicle.id,
+        registrationNumber: trip.vehicle.registrationNumber,
+      }
+    : null,
   status: trip.status,
 });
 
@@ -66,20 +71,28 @@ const details = (trip: TripEntity) => {
       status: route.status,
       comment: route.comment,
     })),
-    driver: {
-      ...result.driver,
-      code: trip.driver.code,
-      phone: trip.driver.phone,
-      status: trip.driver.status,
-    },
-    vehicle: {
-      ...result.vehicle,
-      code: trip.vehicle.code,
-      type: trip.vehicle.type,
-      maxWeightKg: trip.vehicle.maxWeightKg,
-      maxVolumeM3: trip.vehicle.maxVolumeM3,
-      status: trip.vehicle.status,
-    },
+    driver: trip.driver
+      ? {
+          id: trip.driver.id,
+          firstName: trip.driver.firstName,
+          lastName: trip.driver.lastName,
+          middleName: trip.driver.middleName,
+          code: trip.driver.code,
+          phone: trip.driver.phone,
+          status: trip.driver.status,
+        }
+      : null,
+    vehicle: trip.vehicle
+      ? {
+          id: trip.vehicle.id,
+          registrationNumber: trip.vehicle.registrationNumber,
+          code: trip.vehicle.code,
+          type: trip.vehicle.type,
+          maxWeightKg: trip.vehicle.maxWeightKg,
+          maxVolumeM3: trip.vehicle.maxVolumeM3,
+          status: trip.vehicle.status,
+        }
+      : null,
     comment: trip.comment,
   };
 };
@@ -163,6 +176,16 @@ export class TripsService {
     }
   }
 
+  async changeStatus(id: string, input: ChangeTripStatusDto) {
+    try {
+      const trip = await this.trips.changeStatus(id, input.status);
+      if (!trip) throw notFound();
+      return details(trip);
+    } catch (error) {
+      this.rethrow(error);
+    }
+  }
+
   async history(id: string, query: PaginationQueryDto) {
     paginationOffset(query);
     const result = await this.trips.history(id, query);
@@ -192,7 +215,11 @@ export class TripsService {
         message:
           error.code === 'ROUTE_ALREADY_ASSIGNED'
             ? 'A selected Route is already assigned.'
-            : 'This Trip can no longer be edited because execution has started.',
+            : error.code === 'TRIP_STARTED'
+              ? 'This Trip can no longer be edited because execution has started.'
+              : error.code === 'ROUTES_NOT_COMPLETED'
+                ? 'All related Routes must be completed first.'
+                : 'The requested Trip status transition is not allowed.',
       });
     if (error instanceof QueryFailedError) {
       const driver = error.driverError as {

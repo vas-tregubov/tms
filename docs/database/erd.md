@@ -2,8 +2,8 @@
 
 ```mermaid
 erDiagram
-    drivers ||--o{ trips : assigned_driver
-    vehicles ||--o{ trips : assigned_vehicle
+    drivers |o--o{ trips : assigned_driver
+    vehicles |o--o{ trips : assigned_vehicle
     points ||--o| distribution_centers : specializes_as_dc
     points ||--o| logistics_points : specializes_as_lp
     points ||--o{ routes : start_point
@@ -83,8 +83,8 @@ erDiagram
     trips {
         uuid id PK
         text number UK
-        uuid driver_id FK
-        uuid vehicle_id FK
+        uuid driver_id FK "nullable"
+        uuid vehicle_id FK "nullable"
         timestamptz starts_at
         timestamptz ends_at
         text status
@@ -126,7 +126,10 @@ erDiagram
 - Trip timestamps must be finite and `ends_at > starts_at`. Active Trips cannot
   overlap for the same Driver or Vehicle. The exclusion constraints use
   half-open `[starts_at, ends_at)` ranges and `btree_gist`.
-- Route and Trip statuses are constrained to the persisted status set.
+- Route and Trip statuses are constrained to the persisted status set. Trip resources
+  are independently nullable; non-created Trips require both resources. New Trips
+  default to created. Exclusion constraints independently protect each non-null
+  resource; null does not reserve a resource.
 - Trip and Route status-history events reference their current entity and are
   append-only; their occurred-at timestamps use `timestamptz`.
 - Point IDs are shared between `points` and their specialized table. Deferred
@@ -167,3 +170,10 @@ or active duplicates after trimming and case folding before changing any rows.
 Rollback removes the CHECK but cannot restore removed whitespace.
 The vehicle constraints migration stops on existing negative capacities or
 case-insensitive active registration duplicates, leaving records unchanged.
+## Trip resource migration
+
+`1799280000000-TripResourceAssignment` drops the two resource NOT NULL constraints,
+changes the status default to `created`, and requires resources for advanced
+statuses. Existing Trip rows, memberships and histories are preserved. Exclusion
+constraints and foreign keys remain in place. Rollback refuses to proceed while
+any resource is null; it never deletes planned Trips or fabricates assignments.

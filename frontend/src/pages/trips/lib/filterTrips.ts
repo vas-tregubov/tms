@@ -18,12 +18,12 @@ export const filterTrips = (
       (!query ||
         [
           trip.number,
-          formatDriverName(trip.driver),
-          formatDriverName(trip.driver, 'full'),
-          trip.driver.firstName,
-          trip.driver.lastName,
-          trip.driver.middleName ?? '',
-          trip.vehicle.registrationNumber,
+          trip.driver ? formatDriverName(trip.driver) : '',
+          trip.driver ? formatDriverName(trip.driver, 'full') : '',
+          trip.driver?.firstName ?? '',
+          trip.driver?.lastName ?? '',
+          trip.driver?.middleName ?? '',
+          trip.vehicle?.registrationNumber ?? '',
         ].some((value) => value.toLocaleLowerCase('ru-RU').includes(query))) &&
       (!validRange || !startDate || trip.date >= startDate) &&
       (!validRange || !endDate || trip.date <= endDate) &&

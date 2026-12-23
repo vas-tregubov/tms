@@ -1,8 +1,9 @@
 export type { Trip, TripStatus } from './model/types'
 export {
-  useGetTripsQuery,
-  useGetTripReferencesQuery,
+  useChangeTripStatusMutation,
   useGetTripByIdQuery,
+  useGetTripReferencesQuery,
+  useGetTripsQuery,
   useGetTripTimelineQuery,
   useUpdateTripMutation,
 } from './api/tripApi'
@@ -16,8 +17,8 @@ export { getTripTimelineProgress } from './lib/getTripTimelineProgress'
 export type {
   TripListParams,
   TripListResponse,
-  TripSummary,
   TripResponse,
+  TripSummary,
   UpdateTripRequest,
 } from './api/httpTypes'
 export { tripFromResponse } from './api/httpTypes'

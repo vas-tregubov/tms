@@ -6,6 +6,7 @@ import { createDatabaseOptions } from './infrastructure/database/database.config
 import { ApiExceptionFilter } from './infrastructure/http/api-exception.filter';
 import { createRequestValidationPipe } from './infrastructure/http/request-validation.pipe';
 import { DriversModule } from './modules/drivers/drivers.module';
+import { LogisticsPointsModule } from './modules/logistics-points/logistics-points.module';
 import { PointsModule } from './modules/points/points.module';
 import { RoutesModule } from './modules/routes/routes.module';
 import { TripsModule } from './modules/trips/trips.module';
@@ -16,6 +17,7 @@ import { VehiclesModule } from './modules/vehicles/vehicles.module';
     PointsModule,
     RoutesModule,
     DriversModule,
+    LogisticsPointsModule,
     VehiclesModule,
     TripsModule,
     TypeOrmModule.forRootAsync({

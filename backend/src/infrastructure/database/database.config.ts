@@ -59,17 +59,20 @@ export const readDatabaseOptions = (
   };
 };
 
-export const createDatabaseOptions = (
+export const readDatabaseEnvironment = (
   environment: NodeJS.ProcessEnv = process.env,
-): DataSourceOptions => {
-  if (environment.DB_NAME?.trim() === 'tms_test') {
-    return readDatabaseOptions(environment);
-  }
+): NodeJS.ProcessEnv => {
+  if (environment.DB_NAME?.trim() === 'tms_test') return environment;
   // Source and compiled infrastructure/database resolve to backend/.env.
   const envFile = resolve(__dirname, '..', '..', '..', '.env');
   const localEnvironment = existsSync(envFile)
     ? parseEnv(readFileSync(envFile, 'utf8'))
     : {};
   // Merge explicitly instead of mutating process.env (also works in Jest).
-  return readDatabaseOptions({ ...localEnvironment, ...environment });
+  return { ...localEnvironment, ...environment };
 };
+
+export const createDatabaseOptions = (
+  environment: NodeJS.ProcessEnv = process.env,
+): DataSourceOptions =>
+  readDatabaseOptions(readDatabaseEnvironment(environment));

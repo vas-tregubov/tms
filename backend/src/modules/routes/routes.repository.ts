@@ -51,21 +51,27 @@ export type RouteListOptions = {
 export class RoutesRepository {
   constructor(private readonly dataSource: DataSource) {}
 
-  create(input: CreateRouteInput): Promise<RouteEntity> {
-    return this.dataSource.transaction(async (manager) => {
-      const repository = manager.getRepository(RouteEntity);
-      const route = repository.create({
-        date: input.date,
-        startTime: input.startTime,
-        endTime: input.endTime,
-        comment: input.comment ?? null,
-      });
-      await this.applyPoints(manager, route, input);
-      const saved = await repository.save(route);
-      return this.query(repository)
-        .where('route.id = :id', { id: saved.id })
-        .getOneOrFail();
-    });
+  create(
+    input: CreateRouteInput,
+    context?: { id: string; manager: EntityManager },
+  ): Promise<RouteEntity> {
+    return (context?.manager ?? this.dataSource).transaction(
+      async (manager) => {
+        const repository = manager.getRepository(RouteEntity);
+        const route = repository.create({
+          id: context?.id,
+          date: input.date,
+          startTime: input.startTime,
+          endTime: input.endTime,
+          comment: input.comment ?? null,
+        });
+        await this.applyPoints(manager, route, input);
+        const saved = await repository.save(route);
+        return this.query(repository)
+          .where('route.id = :id', { id: saved.id })
+          .getOneOrFail();
+      },
+    );
   }
 
   findById(id: string): Promise<RouteEntity | null> {

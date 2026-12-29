@@ -11,6 +11,18 @@
 
 Changes are added to `develop` through pull requests.
 
+### Naming
+
+- **Branches:** use lowercase kebab-case in `category/short-task-name` format
+  with the categories listed above, for example `feature/db-setup-seed`.
+- **Commits and pull request titles:** follow
+  [Conventional Commits 1.0.0](https://www.conventionalcommits.org/en/v1.0.0/)
+  using `type(scope): description`, where scope is optional. Write a short English
+  description starting with an action verb, without a trailing period, for example
+  `feat(database): implement development database setup and seed`.
+  Pull request titles describe the overall result of the changes.
+  Automatically generated merge commits are exempt.
+
 ## AI-assisted development
 
 - **Instructions & Skills:** follow [canonical instructions](.ai/instructions.md)

@@ -57,24 +57,26 @@ export class LogisticsPointsRepository {
   }
 
   async findAll({ search, page, limit }: ListQueryDto) {
-    const query = this.dataSource
-      .getRepository(LogisticsPointEntity)
-      .createQueryBuilder('point')
-      .where('point.archivedAt IS NULL');
-    if (search?.trim()) {
-      const pattern = `%${search.trim().replace(/[\\%_]/g, '\\$&')}%`;
-      query.andWhere(
-        '(point.code ILIKE :pattern OR point.name ILIKE :pattern OR point.city ILIKE :pattern OR point.address ILIKE :pattern)',
-        { pattern },
-      );
-    }
-    const [items, total] = await query
-      .orderBy('point.name', 'ASC')
-      .addOrderBy('point.id', 'ASC')
-      .skip((page - 1) * limit)
-      .take(limit)
-      .getManyAndCount();
-    return { items, total, page, limit };
+    return this.dataSource.transaction('REPEATABLE READ', async (manager) => {
+      const query = manager
+        .getRepository(LogisticsPointEntity)
+        .createQueryBuilder('point')
+        .where('point.archivedAt IS NULL');
+      if (search?.trim()) {
+        const pattern = `%${search.trim().replace(/[\\%_]/g, '\\$&')}%`;
+        query.andWhere(
+          '(point.code ILIKE :pattern OR point.name ILIKE :pattern OR point.city ILIKE :pattern OR point.address ILIKE :pattern)',
+          { pattern },
+        );
+      }
+      const [items, total] = await query
+        .orderBy('point.name', 'ASC')
+        .addOrderBy('point.id', 'ASC')
+        .skip((page - 1) * limit)
+        .take(limit)
+        .getManyAndCount();
+      return { items, total, page, limit };
+    });
   }
 
   findById(id: string) {

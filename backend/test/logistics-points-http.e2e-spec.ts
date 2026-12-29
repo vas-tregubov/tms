@@ -167,6 +167,61 @@ describe('Logistics Points HTTP API (PostgreSQL)', () => {
     await api().get(path).query({ sort: 'city' }).expect(400);
   });
 
+  it('keeps items and total consistent when a point is renamed between the page and count queries', async () => {
+    const point = await create({ name: 'Snapshot before rename' });
+    const renamed = { ...point, name: 'Snapshot after rename' };
+    const query = { search: point.name, limit: 1 };
+    const createQueryRunner = source.createQueryRunner.bind(source);
+    let renamedBetweenReads = false;
+    const runners = jest
+      .spyOn(source, 'createQueryRunner')
+      .mockImplementation((mode) => {
+        const runner = createQueryRunner(mode);
+        // The proxy forwards the original receiver to the query method.
+        // eslint-disable-next-line @typescript-eslint/unbound-method
+        runner.query = new Proxy(runner.query, {
+          async apply(execute, receiver: unknown, args: unknown[]) {
+            const result: unknown = await Reflect.apply(
+              execute,
+              receiver,
+              args,
+            );
+            const [sql, parameters] = args;
+            if (
+              !renamedBetweenReads &&
+              typeof sql === 'string' &&
+              sql.startsWith('SELECT') &&
+              sql.includes('LIMIT 1') &&
+              Array.isArray(parameters) &&
+              parameters.includes(`%${point.name}%`)
+            ) {
+              // Let PATCH commit on another connection before the list query counts its matches.
+              renamedBetweenReads = true;
+              await api()
+                .patch(`${path}/${point.id}`)
+                .send({ name: renamed.name })
+                .expect(200, renamed);
+            }
+            return result;
+          },
+        });
+        return runner;
+      });
+    try {
+      await api()
+        .get(path)
+        .query(query)
+        .expect(200, { items: [point], total: 1, page: 1, limit: 1 });
+      expect(renamedBetweenReads).toBe(true);
+    } finally {
+      runners.mockRestore();
+    }
+    await api()
+      .get(path)
+      .query(query)
+      .expect(200, { items: [], total: 0, page: 1, limit: 1 });
+  });
+
   it('supports coordinate boundaries, retention and clearing', async () => {
     const point = await create({ latitude: -90, longitude: 180 });
     const url = `${path}/${point.id}`;

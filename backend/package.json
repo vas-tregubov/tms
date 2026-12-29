@@ -1,8 +1,6 @@
 {
   "name": "backend",
-  "version": "0.0.1",
-  "description": "",
-  "author": "",
+  "version": "0.4.0",
   "private": true,
   "license": "UNLICENSED",
   "scripts": {
@@ -25,7 +23,9 @@
     "migration:run": "typeorm migration:run -d dist/infrastructure/database/data-source.js",
     "migration:show": "typeorm migration:show -d dist/infrastructure/database/data-source.js",
     "migration:revert": "typeorm migration:revert -d dist/infrastructure/database/data-source.js",
-    "db:check": "node dist/infrastructure/database/check-connection.js"
+    "db:check": "node dist/infrastructure/database/check-connection.js",
+    "db:setup": "ts-node src/infrastructure/database/development/cli.ts setup",
+    "db:seed": "ts-node src/infrastructure/database/development/cli.ts seed"
   },
   "dependencies": {
     "@nestjs/common": "^11.0.1",

@@ -5,6 +5,7 @@ import { TypeOrmModule } from '@nestjs/typeorm';
 import { createDatabaseOptions } from './infrastructure/database/database.config';
 import { ApiExceptionFilter } from './infrastructure/http/api-exception.filter';
 import { createRequestValidationPipe } from './infrastructure/http/request-validation.pipe';
+import { DistributionCentersModule } from './modules/distribution-centers/distribution-centers.module';
 import { DriversModule } from './modules/drivers/drivers.module';
 import { LogisticsPointsModule } from './modules/logistics-points/logistics-points.module';
 import { PointsModule } from './modules/points/points.module';
@@ -16,6 +17,7 @@ import { VehiclesModule } from './modules/vehicles/vehicles.module';
   imports: [
     PointsModule,
     RoutesModule,
+    DistributionCentersModule,
     DriversModule,
     LogisticsPointsModule,
     VehiclesModule,

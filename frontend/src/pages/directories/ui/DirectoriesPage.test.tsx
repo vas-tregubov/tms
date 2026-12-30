@@ -133,7 +133,17 @@ const renderPage = (url = '/directories') =>
     </Provider>,
   )
 
-it('switches directories, searches codes, paginates and keeps card counts independent of search', async () => {
+it('loads only the active directory without card count requests', async () => {
+  renderPage('/directories?directory=drivers')
+  await screen.findByText('В-0001')
+  expect(fetch).toHaveBeenCalledTimes(1)
+  const url = new URL((fetch.mock.calls[0][0] as Request).url)
+  expect(url.pathname).toBe('/api/drivers')
+  expect(url.searchParams.get('limit')).toBe('5')
+  expect(screen.queryByText(/Записей:|Временные|моковые/)).toBeNull()
+})
+
+it('switches directories, searches codes and paginates', async () => {
   renderPage()
   await screen.findByText('РЦ-0001')
   fireEvent.click(screen.getByRole('button', { name: '2' }))
@@ -144,9 +154,6 @@ it('switches directories, searches codes, paginates and keeps card counts indepe
   )
   await screen.findByText('РЦ-0002')
   expect(screen.queryByText('РЦ-0006')).toBeNull()
-  expect(
-    within(screen.getByRole('button', { name: 'РЦ' })).getByText('Записей: 8'),
-  ).toBeTruthy()
   fireEvent.click(screen.getByRole('button', { name: 'Водители' }))
   await screen.findByText('В-0001')
   expect(screen.getByText('Тестовый Иван')).toBeTruthy()
@@ -160,7 +167,7 @@ it('switches directories, searches codes, paginates and keeps card counts indepe
     ),
   ).toBe(true)
 })
-it('creates and edits a mock point, updates counts and preserves its code', async () => {
+it('creates and edits a mock point and preserves its code', async () => {
   renderPage('/directories?directory=logistics-points')
   await screen.findByText('ЛТ-0001')
   fireEvent.click(screen.getByRole('button', { name: 'Добавить' }))
@@ -183,11 +190,6 @@ it('creates and edits a mock point, updates counts and preserves its code', asyn
     screen.getByRole('button', { name: '2' }).getAttribute('aria-current'),
   ).toBe('page')
   expect(screen.getByText('Показано 6–9 из 9')).toBeTruthy()
-  expect(
-    within(
-      screen.getByRole('button', { name: 'Логистические точки' }),
-    ).getByText('Записей: 9'),
-  ).toBeTruthy()
   const row = screen.getByText('ЛТ-0009').closest('tr')!
   fireEvent.click(
     within(row).getByRole('menuitem', { name: 'Редактировать', hidden: true }),
@@ -321,14 +323,14 @@ it('shows loading and empty real lists without substituting demo records', async
   )
   renderPage('/directories?directory=drivers')
   expect(screen.getByText('Загрузка справочника')).toBeTruthy()
-  await waitFor(() => expect(pending).toHaveLength(3))
+  await waitFor(() => expect(pending).toHaveLength(1))
   for (const { resolve, limit } of pending)
     resolve(Response.json({ items: [], total: 0, page: 1, limit }))
   await screen.findByText('В справочнике пока нет записей')
   expect(screen.queryByText('В-0001')).toBeNull()
 })
 
-it('refreshes real server records after local edits, preserves only the edited fields, and updates counts', async () => {
+it('refreshes real server records after local edits, preserves only the edited fields, and preserves pagination', async () => {
   renderPage('/directories?directory=drivers')
   await screen.findByText('В-0001')
   fireEvent.click(
@@ -376,13 +378,6 @@ it('refreshes real server records after local edits, preserves only the edited f
   })
   fireEvent.click(screen.getByRole('button', { name: 'Сохранить' }))
   await screen.findByText('+1 202 555 0101')
-  await waitFor(() =>
-    expect(
-      within(screen.getByRole('button', { name: 'Водители' })).getByText(
-        'Записей: 7',
-      ),
-    ).toBeTruthy(),
-  )
   fireEvent.change(
     screen.getByRole('searchbox', { name: 'Поиск в справочнике' }),
     { target: { value: 'В-' } },
@@ -494,16 +489,14 @@ it.each(['drivers', 'vehicles'])(
           url.searchParams.get('limit') === '5',
       ),
     ).toBe(true)
-    expect(
-      requests.every((url) =>
-        ['1', '5'].includes(url.searchParams.get('limit')!),
-      ),
-    ).toBe(true)
+    expect(requests.every((url) => url.searchParams.get('limit') === '5')).toBe(
+      true,
+    )
   },
 )
 
 it.each(['drivers', 'vehicles'] as const)(
-  'reuses one %s snapshot for searches, pages, counts and writes, and refreshes on reentry',
+  'reuses one %s snapshot for searches, pages and writes, and refreshes on reentry',
   async (kind) => {
     const items = Array.from({ length: 105 }, (_, index) => ({
       ...(kind === 'drivers' ? drivers[0] : vehicles[0]),

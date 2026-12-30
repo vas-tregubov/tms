@@ -85,9 +85,6 @@ const RoutesPage = () => {
             <h1 id="routes-title" className="text-2xl leading-8 font-semibold">
               Маршруты
             </h1>
-            <p className="mt-1 text-sm leading-5 text-muted">
-              Реестр маршрутов и их текущее состояние
-            </p>
           </div>
           <Button
             icon={<AddIcon className="size-5 shrink-0" />}

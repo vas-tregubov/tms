@@ -49,6 +49,18 @@ const renderPage = (id = tripResponse.id) =>
 it('shows persisted Trip facts and UTC dates and follows real Route UUIDs', async () => {
   renderPage()
   await screen.findByRole('heading', { name: `Рейс ${tripResponse.number}` })
+  const information = screen.getByRole('region', { name: 'Общая информация' })
+  for (const [label, value] of [
+    ['Дата начала', '10.12.2026'],
+    ['Дата окончания', '12.12.2026'],
+    ['Время начала', '22:00'],
+    ['Время окончания', '06:00'],
+  ]) {
+    const term = within(information).getByText(label, { exact: true })
+    expect(term.tagName).toBe('DT')
+    expect(term.nextElementSibling?.textContent).toBe(value)
+  }
+  expect(within(information).queryByText(/UTC/)).toBeNull()
   expect(screen.getByText('12.12.2026', { exact: true })).toBeTruthy()
   expect(await screen.findAllByText('01.12.2026 10:00')).toHaveLength(2)
   const table = screen.getByRole('table', { name: 'Маршруты в рейсе' })

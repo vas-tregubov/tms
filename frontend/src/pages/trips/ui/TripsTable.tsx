@@ -12,7 +12,7 @@ const TripsTable = ({ trips }: TripsTableProps) => {
   const { search } = useLocation()
   const navigate = useNavigate()
   return (
-    <Table aria-label="Рейсы" className="min-w-[960px] table-fixed">
+    <Table aria-label="Рейсы" className="min-w-[1024px] table-fixed">
       <colgroup>
         <col className="w-36" />
         <col className="w-32" />
@@ -27,16 +27,16 @@ const TripsTable = ({ trips }: TripsTableProps) => {
         <TableRow>
           {[
             '№ рейса',
-            'Дата',
+            'Дата начала',
             'Маршрутов',
             'Водитель',
             'ТС',
-            'Время (UTC)',
+            'Время',
             'Статус',
             'Действия',
           ].map((label) => (
             <TableCell key={label} header>
-              <span className="text-xs leading-4 font-normal">{label}</span>
+              {label}
             </TableCell>
           ))}
         </TableRow>
@@ -51,7 +51,7 @@ const TripsTable = ({ trips }: TripsTableProps) => {
                 <Link
                   to={url}
                   state={{ tripsSearch: search }}
-                  className="rounded-control text-xs hover:underline focus-visible:outline-1 focus-visible:outline-primary"
+                  className="rounded-control hover:underline focus-visible:outline-1 focus-visible:outline-primary"
                 >
                   {trip.number}
                 </Link>
@@ -61,24 +61,27 @@ const TripsTable = ({ trips }: TripsTableProps) => {
                 trip.routeCount,
                 trip.driver ? formatDriverName(trip.driver) : '—',
                 trip.vehicle?.registrationNumber ?? '—',
-                `${trip.startTime}–${trip.endDate === trip.date ? '' : `${trip.endDate.split('-').reverse().join('.')} `}${trip.endTime}`,
               ].map((value, index) => (
                 <TableCell key={index}>
-                  <span
-                    className="block truncate text-xs leading-4"
-                    title={String(value)}
-                  >
+                  <span className="block truncate" title={String(value)}>
                     {value}
                   </span>
                 </TableCell>
               ))}
+              <TableCell>
+                <span
+                  title={`${trip.date.split('-').reverse().join('.')} ${trip.startTime}–${trip.endDate.split('-').reverse().join('.')} ${trip.endTime}`}
+                >
+                  {trip.startTime}–{trip.endTime}
+                </span>
+              </TableCell>
               <TableCell>
                 {status ? (
                   <StatusBadge status={status.value}>
                     {status.label}
                   </StatusBadge>
                 ) : (
-                  <span className="text-xs">{trip.status}</span>
+                  trip.status
                 )}
               </TableCell>
               <TableCell>

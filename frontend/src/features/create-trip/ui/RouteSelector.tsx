@@ -195,7 +195,7 @@ const RouteSelector = ({ addedIds, onClose, onAdd }: RouteSelectorProps) => {
                     'Доступность',
                   ].map((label) => (
                     <TableCell header key={label}>
-                      <span className="text-xs">{label}</span>
+                      {label}
                     </TableCell>
                   ))}
                 </TableRow>
@@ -229,9 +229,7 @@ const RouteSelector = ({ addedIds, onClose, onAdd }: RouteSelectorProps) => {
                         route.endPoint.name,
                         `${route.startTime}–${route.endTime}`,
                       ].map((value, index) => (
-                        <TableCell key={index}>
-                          <span className="text-xs">{value}</span>
-                        </TableCell>
+                        <TableCell key={index}>{value}</TableCell>
                       ))}
                       <TableCell>
                         {option ? (

@@ -133,13 +133,13 @@ const TripDetailsPage = () => {
   }
   const information = [
     ['№ рейса', trip.number],
-    ['Дата', trip.date.split('-').reverse().join('.')],
+    ['Дата начала', trip.date.split('-').reverse().join('.')],
     [
       'Дата окончания',
       (trip.endDate ?? trip.date).split('-').reverse().join('.'),
     ],
-    ['Время начала (UTC)', trip.startTime],
-    ['Время окончания (UTC)', trip.endTime],
+    ['Время начала', trip.startTime],
+    ['Время окончания', trip.endTime],
     ['Водитель', trip.driver ? formatDriverName(trip.driver) : '—'],
     [
       'Транспортное средство',

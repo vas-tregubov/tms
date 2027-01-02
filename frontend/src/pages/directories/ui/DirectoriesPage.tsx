@@ -35,7 +35,6 @@ const DirectoriesPage = () => {
     Number.isSafeInteger(requestedPage) && requestedPage > 0 ? requestedPage : 1
   const {
     query,
-    counts,
     save: saveRecord,
     vehicleTypes,
   } = useDirectoriesData(kind, page, search)
@@ -88,27 +87,17 @@ const DirectoriesPage = () => {
           >
             Справочники
           </h1>
-          <p className="mt-1 text-sm leading-5 text-muted">
-            Просмотр основных данных системы
-          </p>
         </div>
       </div>
       <div
         aria-label="Справочники"
-        className="grid grid-cols-1 gap-3 sm:grid-cols-2 xl:grid-cols-4"
+        className="grid auto-rows-fr grid-cols-1 gap-3 sm:grid-cols-2 xl:grid-cols-4"
       >
         {DIRECTORIES.map((item) => (
           <DirectoryCard
             key={item.kind}
             title={item.title}
-            description={item.description}
             icon={<item.icon className={item.iconClassName} />}
-            count={
-              counts[item.kind].isError
-                ? undefined
-                : counts[item.kind].data?.total
-            }
-            isLoading={counts[item.kind].isFetching && !counts[item.kind].data}
             isActive={kind === item.kind}
             onClick={() => updateParams('directory', item.kind)}
           />
@@ -135,12 +124,6 @@ const DirectoriesPage = () => {
             </Button>
           </div>
         </div>
-        <p className="text-xs leading-4 text-muted">
-          {kind === 'drivers' || kind === 'vehicles'
-            ? 'Список загружается из API. Добавление и редактирование временно работают в памяти вкладки.'
-            : 'Временные моковые данные: API этого справочника ещё не реализован.'}{' '}
-          Изменения не сохраняются на сервере и сбрасываются после перезагрузки.
-        </p>
         {query.isError && (
           <div
             role="alert"
@@ -151,7 +134,6 @@ const DirectoriesPage = () => {
             <Button
               onClick={() => {
                 void query.refetch()
-                void counts[kind].refetch()
               }}
             >
               Повторить попытку

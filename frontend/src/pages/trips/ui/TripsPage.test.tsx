@@ -35,6 +35,49 @@ const renderPage = (url = '/trips') =>
     </Provider>,
   )
 
+it.each([
+  [
+    '2026-12-10T08:00:00Z',
+    '2026-12-10T11:00:00Z',
+    '08:00–11:00',
+    '10.12.2026 08:00–10.12.2026 11:00',
+  ],
+  [
+    '2026-12-10T21:00:00Z',
+    '2026-12-11T02:00:00Z',
+    '21:00–02:00',
+    '10.12.2026 21:00–11.12.2026 02:00',
+  ],
+  [
+    '2026-12-10T22:00:00Z',
+    '2026-12-12T06:00:00Z',
+    '22:00–06:00',
+    '10.12.2026 22:00–12.12.2026 06:00',
+  ],
+])(
+  'shows only clock times for %s to %s and keeps the full interval in the title',
+  async (startsAt, endsAt, interval, fullInterval) => {
+    fetch.mockResolvedValue(
+      Response.json(
+        httpPage(
+          [{ ...tripResponse, startsAt, endsAt, routeCount: 2 }],
+          1,
+          1,
+          5,
+        ),
+      ),
+    )
+    renderPage()
+    const time = await screen.findByText(interval)
+    expect(time.getAttribute('title')).toBe(fullInterval)
+    expect(time.closest('td')?.textContent).toBe(interval)
+    expect(
+      screen.getByRole('columnheader', { name: 'Дата начала' }),
+    ).toBeTruthy()
+    expect(screen.getByRole('columnheader', { name: 'Время' })).toBeTruthy()
+  },
+)
+
 it('uses server pagination and URL filters and shows multiday data with technical links', async () => {
   fetch.mockImplementation(async (input) => {
     const page = Number(
@@ -47,7 +90,9 @@ it('uses server pagination and URL filters and shows multiday data with technica
   renderPage('/trips?search=Петров&startDate=2026-12-10&status=assigned')
   const link = await screen.findByRole('link', { name: tripResponse.number })
   expect(link.getAttribute('href')).toBe(`/trips/${tripResponse.id}`)
-  expect(screen.getByText('22:00–12.12.2026 06:00')).toBeTruthy()
+  expect(screen.getByText('22:00–06:00').getAttribute('title')).toBe(
+    '10.12.2026 22:00–12.12.2026 06:00',
+  )
   fireEvent.click(screen.getByRole('button', { name: 'Next page' }))
   await screen.findByText('Показано 6–6 из 7 рейсов')
   expect(

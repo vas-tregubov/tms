@@ -39,11 +39,11 @@ export const useDirectoriesData = (
   const [refreshDriversOnMount] = useState(hasMockDriverWrites)
   const [refreshVehiclesOnMount] = useState(hasMockVehicleWrites)
   const driversSnapshot = useGetDriversSnapshotQuery(undefined, {
-    skip: !hasMockDriverWrites(),
+    skip: kind !== 'drivers' || !hasMockDriverWrites(),
     refetchOnMountOrArgChange: refreshDriversOnMount,
   })
   const vehiclesSnapshot = useGetVehiclesSnapshotQuery(undefined, {
-    skip: !hasMockVehicleWrites(),
+    skip: kind !== 'vehicles' || !hasMockVehicleWrites(),
     refetchOnMountOrArgChange: refreshVehiclesOnMount,
   })
   const args = {
@@ -51,11 +51,6 @@ export const useDirectoriesData = (
     limit: DIRECTORY_PAGE_SIZE,
     search: search.trim() || undefined,
   }
-  const countArgs = { page: 1, limit: 1 }
-  const centersCount = useGetDirectoryDistributionCentersQuery(countArgs)
-  const pointsCount = useGetDirectoryLogisticsPointsQuery(countArgs)
-  const driversCount = useGetDirectoryDriversQuery(countArgs)
-  const vehiclesCount = useGetDirectoryVehiclesQuery(countArgs)
   const centers = useGetDirectoryDistributionCentersQuery(args, {
     skip: kind !== 'distribution-centers',
   })
@@ -73,12 +68,6 @@ export const useDirectoriesData = (
     'logistics-points': points,
     drivers,
     vehicles,
-  }
-  const counts = {
-    'distribution-centers': centersCount,
-    'logistics-points': pointsCount,
-    drivers: driversCount,
-    vehicles: vehiclesCount,
   }
   const selectedQuery = queries[kind]
   const snapshot =
@@ -127,7 +116,6 @@ export const useDirectoriesData = (
   }
   return {
     query,
-    counts,
     save,
     vehicleTypes: Array.from(
       new Set(vehicles.currentData?.items.map((item) => item.type) ?? []),

@@ -11,7 +11,7 @@ it('explains the time interval on hover and keyboard focus, and dismisses with E
   expect(screen.queryByRole('tooltip')).toBeNull()
   fireEvent.mouseEnter(trigger)
   expect(screen.getByRole('tooltip').textContent).toBe(
-    'Временной интервал, в который конечная точка маршрута может принять автомобиль.',
+    'Временной интервал, в который точка может принять автомобиль.',
   )
   fireEvent.mouseLeave(trigger)
   expect(screen.queryByRole('tooltip')).toBeNull()

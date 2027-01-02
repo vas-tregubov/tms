@@ -164,10 +164,6 @@ const DirectoryForm = <V extends Record<keyof V, string> & { status: string }>({
         <p className="mb-4 text-xs leading-4 text-muted">
           {code ? `Код: ${code}` : 'Код присваивается автоматически.'}
         </p>
-        <p className="mb-4 text-xs leading-4 text-muted">
-          Временные операции: изменения хранятся только в этой вкладке и не
-          сохраняются на сервере.
-        </p>
         {saveError && (
           <p role="alert" className="mb-4 text-sm text-danger">
             {saveError}

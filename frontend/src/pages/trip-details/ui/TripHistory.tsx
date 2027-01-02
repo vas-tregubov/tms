@@ -41,7 +41,7 @@ const TripHistory = ({ query }: TripHistoryProps) => {
           {['Дата и время', 'Статус', 'Пользователь', 'Комментарий'].map(
             (label) => (
               <TableCell key={label} header>
-                <span className="text-xs font-normal">{label}</span>
+                {label}
               </TableCell>
             ),
           )}
@@ -55,9 +55,7 @@ const TripHistory = ({ query }: TripHistoryProps) => {
             return (
               <TableRow key={`${record.status}-${record.occurredAt}`}>
                 <TableCell>
-                  <span className="text-xs">
-                    {formatTripDateTime(record.occurredAt)}
-                  </span>
+                  <span>{formatTripDateTime(record.occurredAt)}</span>
                 </TableCell>
                 <TableCell>
                   {status ? (
@@ -68,12 +66,10 @@ const TripHistory = ({ query }: TripHistoryProps) => {
                     record.status
                   )}
                 </TableCell>
-                <TableCell>
-                  <span className="text-xs">{record.author}</span>
-                </TableCell>
+                <TableCell>{record.author}</TableCell>
                 <TableCell>
                   <span
-                    className="block truncate text-xs"
+                    className="block truncate"
                     title={record.comment ?? undefined}
                   >
                     {record.comment || '—'}

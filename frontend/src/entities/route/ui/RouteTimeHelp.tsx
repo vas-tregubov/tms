@@ -89,8 +89,7 @@ const RouteTimeHelp = () => {
             role="tooltip"
             className="fixed z-50 w-72 max-w-[calc(100vw-3rem)] rounded-control border border-border bg-surface p-3 text-sm font-normal whitespace-normal text-foreground shadow-card"
           >
-            Временной интервал, в который конечная точка маршрута может принять
-            автомобиль.
+            Временной интервал, в который точка может принять автомобиль.
           </div>,
           document.body,
         )}

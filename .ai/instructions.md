@@ -15,7 +15,6 @@ Read `docs/code-style/README.md` when the task requires code-style conventions,
 and `docs/domain-model.md` when it involves domain concepts or business rules.
 
 For frontend tasks, also read `docs/code-style/frontend.md`.
-For frontend testing changes, follow `docs/testing-strategy/README.md`.
 For backend tasks, also read `docs/code-style/backend.md`.
 For UI / Figma tasks, also read `docs/design-system/README.md` and
 `.ai/skills/figma-to-react/SKILL.md`.

@@ -1,5 +1,5 @@
 import { Injectable } from '@nestjs/common';
-import { DataSource, IsNull } from 'typeorm';
+import { DataSource, type EntityManager, IsNull } from 'typeorm';
 
 import type { ListQueryDto } from '../../infrastructure/http/list-query.dto';
 import type { DirectoryStatus } from '../../shared/domain/directory-status';
@@ -20,32 +20,38 @@ export class DistributionCenterRenameConflict extends Error {}
 export class DistributionCentersRepository {
   constructor(private readonly dataSource: DataSource) {}
 
-  create(input: {
-    name: string;
-    city: string;
-    address: string;
-    status: DirectoryStatus;
-    latitude?: number | null;
-    longitude?: number | null;
-  }): Promise<DistributionCenterEntity> {
+  create(
+    input: {
+      name: string;
+      city: string;
+      address: string;
+      status: DirectoryStatus;
+      latitude?: number | null;
+      longitude?: number | null;
+    },
+    context?: { id: string; manager: EntityManager },
+  ): Promise<DistributionCenterEntity> {
     if (typeof input.city !== 'string' || !input.city.trim()) {
       throw new TypeError('City must be a nonblank string.');
     }
     const city = input.city.trim();
-    return this.dataSource.transaction(async (manager) => {
-      const point = await manager.getRepository(PointEntity).save({
-        type: 'distribution-center',
-      });
-      return manager.getRepository(DistributionCenterEntity).save({
-        id: point.id,
-        name: input.name,
-        city,
-        address: input.address,
-        status: input.status,
-        latitude: input.latitude ?? null,
-        longitude: input.longitude ?? null,
-      });
-    });
+    return (context?.manager ?? this.dataSource).transaction(
+      async (manager) => {
+        const point = await manager.getRepository(PointEntity).save({
+          id: context?.id,
+          type: 'distribution-center',
+        });
+        return manager.getRepository(DistributionCenterEntity).save({
+          id: point.id,
+          name: input.name,
+          city,
+          address: input.address,
+          status: input.status,
+          latitude: input.latitude ?? null,
+          longitude: input.longitude ?? null,
+        });
+      },
+    );
   }
 
   async findAll({ search, page, limit }: ListQueryDto) {

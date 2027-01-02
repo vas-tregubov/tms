@@ -1,5 +1,5 @@
 import { Injectable } from '@nestjs/common';
-import { DataSource, IsNull } from 'typeorm';
+import { DataSource, IsNull, type EntityManager } from 'typeorm';
 
 import type { ListQueryDto } from '../../infrastructure/http/list-query.dto';
 import type { DirectoryStatus } from '../../shared/domain/directory-status';
@@ -26,34 +26,41 @@ export class LogisticsPointRenameConflict extends Error {}
 export class LogisticsPointsRepository {
   constructor(private readonly dataSource: DataSource) {}
 
-  create(input: {
-    name: string;
-    city: string;
-    address: string;
-    schedule: string;
-    status: DirectoryStatus;
-    latitude?: number | null;
-    longitude?: number | null;
-  }): Promise<LogisticsPointEntity> {
+  create(
+    input: {
+      name: string;
+      city: string;
+      address: string;
+      latitude?: number | null;
+      longitude?: number | null;
+      schedule: string;
+      status: DirectoryStatus;
+    },
+    context?: { id: string; manager: EntityManager },
+  ): Promise<LogisticsPointEntity> {
     if (typeof input.city !== 'string' || !input.city.trim()) {
       throw new TypeError('City must be a nonblank string.');
     }
     const city = input.city.trim();
-    return this.dataSource.transaction(async (manager) => {
-      const point = await manager.getRepository(PointEntity).save({
-        type: 'logistics-point',
-      });
-      return manager.getRepository(LogisticsPointEntity).save({
-        id: point.id,
-        name: input.name,
-        city,
-        address: input.address,
-        schedule: input.schedule,
-        status: input.status,
-        latitude: input.latitude ?? null,
-        longitude: input.longitude ?? null,
-      });
-    });
+
+    return (context?.manager ?? this.dataSource).transaction(
+      async (manager) => {
+        const point = await manager.getRepository(PointEntity).save({
+          id: context?.id,
+          type: 'logistics-point',
+        });
+        return manager.getRepository(LogisticsPointEntity).save({
+          id: point.id,
+          name: input.name,
+          city,
+          address: input.address,
+          latitude: input.latitude ?? null,
+          longitude: input.longitude ?? null,
+          schedule: input.schedule,
+          status: input.status,
+        });
+      },
+    );
   }
 
   async findAll({ search, page, limit }: ListQueryDto) {

@@ -1,5 +1,10 @@
 import { Injectable } from '@nestjs/common';
-import { DataSource, IsNull, type Repository } from 'typeorm';
+import {
+  DataSource,
+  type EntityManager,
+  IsNull,
+  type Repository,
+} from 'typeorm';
 
 import type { PaginationQueryDto } from '../../infrastructure/http/list-query.dto';
 import { DriverEntity } from '../drivers/driver.entity';
@@ -79,8 +84,11 @@ export class TripsRepository {
     return this.details(this.source.getRepository(TripEntity), id).getOne();
   }
 
-  create(input: CreateTripDto): Promise<TripEntity> {
-    return this.source.transaction(async (manager) => {
+  create(
+    input: CreateTripDto,
+    context?: { id: string; manager: EntityManager },
+  ): Promise<TripEntity> {
+    return (context?.manager ?? this.source).transaction(async (manager) => {
       // Resource locks serialize competing bookings. Exclusion constraints also protect other writers.
       const driver = input.driverId
         ? await manager.getRepository(DriverEntity).findOne({
@@ -116,6 +124,7 @@ export class TripsRepository {
       const repository = manager.getRepository(TripEntity);
       const trip = await repository.save(
         repository.create({
+          id: context?.id,
           driverId: input.driverId ?? null,
           vehicleId: input.vehicleId ?? null,
           status: input.driverId && input.vehicleId ? 'assigned' : 'created',

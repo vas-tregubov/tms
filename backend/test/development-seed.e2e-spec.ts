@@ -8,6 +8,7 @@ import { createDatabaseOptions } from '../src/infrastructure/database/database.c
 import {
   demoDrivers,
   demoId,
+  demoRoutes,
 } from '../src/infrastructure/database/development/demo-data';
 import {
   DemoSeedConflict,
@@ -175,6 +176,39 @@ describe('Development seed (isolated tms_test schema)', () => {
     expect(
       await source.getRepository(TripEntity).find({ order: { id: 'ASC' } }),
     ).toEqual(trips);
+  });
+
+  it('restores the original dates when only an offset demo Route survives', async () => {
+    await seedDemoData(source);
+    const before = await snapshot();
+    const index = demoRoutes.findIndex((route) => route.day > 0);
+    const survivingId = demoId(5, index + 1);
+    await source.query(
+      'TRUNCATE trips, trip_routes, trip_status_history, route_status_history',
+    );
+    await source.query('DELETE FROM routes WHERE id <> $1', [survivingId]);
+    await source.getRepository(RouteEntity).update(survivingId, {
+      status: 'created',
+      comment: 'Keep surviving route',
+    });
+    const survivor = await source.getRepository(RouteEntity).findOneByOrFail({
+      id: survivingId,
+    });
+    await seedDemoData(source);
+    const restored = await snapshot();
+    const intervals = (rows: Record<string, unknown>[]) =>
+      rows.map(({ id, starts_at, ends_at }) => ({ id, starts_at, ends_at }));
+    expect(intervals(restored.trips)).toEqual(intervals(before.trips));
+    expect(restored.routes.map((route) => route.date)).toEqual(
+      before.routes.map((route) => route.date),
+    );
+    const kept = await source.getRepository(RouteEntity).findOneByOrFail({
+      id: survivingId,
+    });
+    expect(kept.date).toBe(survivor.date);
+    expect(kept.comment).toBe(survivor.comment);
+    await seedDemoData(source);
+    expect(await snapshot()).toEqual(restored);
   });
 
   it('rolls back the whole graph when an existing resource prevents Trip creation', async () => {

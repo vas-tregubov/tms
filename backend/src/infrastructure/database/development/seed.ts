@@ -59,7 +59,7 @@ export const seedDemoData = async (source: DataSource): Promise<void> => {
         },
         order: { id: 'ASC' },
       });
-      const baseDate =
+      let baseDate =
         existingTrips[0]?.startsAt.toISOString().slice(0, 10) ??
         existingRoutes[0]?.date ??
         new Date().toISOString().slice(0, 10);
@@ -67,6 +67,12 @@ export const seedDemoData = async (source: DataSource): Promise<void> => {
         new Date(Date.parse(baseDate + 'T00:00:00Z') + offset * 86400000)
           .toISOString()
           .slice(0, 10);
+      if (!existingTrips.length && existingRoutes.length) {
+        const routeIndex = demoRoutes.findIndex(
+          (_, index) => demoId(5, index + 1) === existingRoutes[0].id,
+        );
+        baseDate = day(-demoRoutes[routeIndex].day);
+      }
       const ensureAvailable = (
         record: { status: string; archivedAt: Date | null } | null,
       ) => {

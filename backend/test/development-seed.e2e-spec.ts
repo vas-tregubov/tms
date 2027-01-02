@@ -9,9 +9,13 @@ import {
   demoDrivers,
   demoId,
 } from '../src/infrastructure/database/development/demo-data';
-import { seedDemoData } from '../src/infrastructure/database/development/seed';
+import {
+  DemoSeedConflict,
+  seedDemoData,
+} from '../src/infrastructure/database/development/seed';
 import { DriverEntity } from '../src/modules/drivers/driver.entity';
 import { RouteEntity } from '../src/modules/routes/route.entity';
+import { TripsRepository } from '../src/modules/trips/trips.repository';
 import { TripEntity } from '../src/modules/trips/trip.entity';
 
 const directory = resolve(
@@ -185,6 +189,62 @@ describe('Development seed (isolated tms_test schema)', () => {
     );
     expect(await snapshot()).toEqual(before);
   });
+
+  it('refuses concurrent driver locks without aborting Trip creation and succeeds on retry', async () => {
+    await seedDemoData(source);
+    const before = await snapshot();
+    const runner = source.createQueryRunner();
+    await runner.connect();
+    try {
+      await runner.startTransaction();
+      await runner.query("SET LOCAL statement_timeout = '2s'");
+      await runner.query('SELECT id FROM drivers WHERE id = $1 FOR UPDATE', [
+        demoId(1, 1),
+      ]);
+      // A separate pool connection bounds seed waits even if NOWAIT regresses.
+      const seedRunner = source.createQueryRunner();
+      await seedRunner.connect();
+      try {
+        await seedRunner.query("SET statement_timeout = '2s'");
+        await expect(
+          seedDemoData(
+            Object.assign(Object.create(source) as DataSource, {
+              transaction: seedRunner.manager.transaction.bind(
+                seedRunner.manager,
+              ),
+            }),
+          ),
+        ).rejects.toMatchObject({
+          constructor: DemoSeedConflict,
+          message:
+            'Development database is busy. Finish concurrent write operations and run db:seed again.',
+        });
+      } finally {
+        await seedRunner.query('RESET statement_timeout');
+        await seedRunner.release();
+      }
+      expect(await snapshot()).toEqual(before);
+      const trip = await new TripsRepository(source).create(
+        {
+          driverId: demoId(1, 1),
+          vehicleId: demoId(2, 3),
+          routeIds: [demoId(5, 4)],
+          startsAt: '2000-01-01T08:00:00Z',
+          endsAt: '2000-01-01T09:00:00Z',
+        },
+        { id: randomUUID(), manager: runner.manager },
+      );
+      await runner.commitTransaction();
+      expect(
+        await source.getRepository(TripEntity).existsBy({ id: trip.id }),
+      ).toBe(true);
+    } finally {
+      if (runner.isTransactionActive) await runner.rollbackTransaction();
+      await runner.release();
+    }
+    await seedDemoData(source);
+    expect(await source.getRepository(TripEntity).count()).toBe(3);
+  }, 10000);
 
   it('serializes concurrent runs without duplicate records or history', async () => {
     await Promise.all([seedDemoData(source), seedDemoData(source)]);

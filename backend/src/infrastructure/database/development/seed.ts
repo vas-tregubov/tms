@@ -47,7 +47,7 @@ export const seedDemoData = async (source: DataSource): Promise<void> => {
       // A short local-only seed operation must not race with application edits or
       // inserts into previously missing UUIDs. Locks are released on commit/rollback.
       await manager.query(
-        'LOCK TABLE points, distribution_centers, logistics_points, drivers, vehicles, routes, trips, trip_routes IN SHARE ROW EXCLUSIVE MODE',
+        'LOCK TABLE points, distribution_centers, logistics_points, drivers, vehicles, routes, trips, trip_routes IN EXCLUSIVE MODE NOWAIT',
       );
       const existingTrips = await manager.getRepository(TripEntity).find({
         where: { id: In(demoTrips.map((_, index) => demoId(6, index + 1))) },
@@ -194,6 +194,10 @@ export const seedDemoData = async (source: DataSource): Promise<void> => {
         )
           throw new DemoSeedConflict(
             'Demo registration numbers conflict with existing active vehicles. Seed rows were rolled back.',
+          );
+        if (details.code === '55P03' && error.query.startsWith('LOCK TABLE '))
+          throw new DemoSeedConflict(
+            'Development database is busy. Finish concurrent write operations and run db:seed again.',
           );
         if (details.code === '23P01')
           throw new DemoSeedConflict(

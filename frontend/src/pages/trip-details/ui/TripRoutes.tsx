@@ -10,7 +10,7 @@ const TripRoutes = ({ routes }: TripRoutesProps) => {
   if (!routes.length)
     return <p className="text-sm text-muted">В рейсе пока нет маршрутов.</p>
   return (
-    <Table aria-label="Маршруты в рейсе" className="min-w-[720px] table-fixed">
+    <Table aria-label="Маршруты в рейсе" className="min-w-[800px] table-fixed">
       <colgroup>
         <col className="w-12" />
         <col className="w-36" />
@@ -30,7 +30,7 @@ const TripRoutes = ({ routes }: TripRoutesProps) => {
             'Статус',
           ].map((label) => (
             <TableCell key={label} header>
-              <span className="text-xs font-normal">{label}</span>
+              {label}
             </TableCell>
           ))}
         </TableRow>
@@ -40,13 +40,11 @@ const TripRoutes = ({ routes }: TripRoutesProps) => {
           const status = getRouteStatusOption(route.status)
           return (
             <TableRow key={route.id}>
-              <TableCell>
-                <span className="text-xs">{index + 1}</span>
-              </TableCell>
+              <TableCell>{index + 1}</TableCell>
               <TableCell>
                 <Link
                   to={`/routes/${encodeURIComponent(route.id)}`}
-                  className="rounded-control text-xs hover:underline focus-visible:outline-1 focus-visible:outline-primary"
+                  className="rounded-control hover:underline focus-visible:outline-1 focus-visible:outline-primary"
                 >
                   {route.number}
                 </Link>
@@ -57,7 +55,7 @@ const TripRoutes = ({ routes }: TripRoutesProps) => {
                 `${route.startTime}–${route.endTime}`,
               ].map((value, cellIndex) => (
                 <TableCell key={cellIndex}>
-                  <span className="block truncate text-xs" title={value}>
+                  <span className="block truncate" title={value}>
                     {value}
                   </span>
                 </TableCell>

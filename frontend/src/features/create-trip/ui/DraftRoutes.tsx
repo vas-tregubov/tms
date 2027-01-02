@@ -33,7 +33,7 @@ const DraftRoutes = ({
             'Действия',
           ].map((label) => (
             <TableCell header key={label}>
-              <span className="text-xs">{label}</span>
+              {label}
             </TableCell>
           ))}
         </TableRow>
@@ -50,9 +50,7 @@ const DraftRoutes = ({
                 route.endPoint.name,
                 `${route.startTime}–${route.endTime}`,
               ].map((value, cell) => (
-                <TableCell key={cell}>
-                  <span className="text-xs">{value}</span>
-                </TableCell>
+                <TableCell key={cell}>{value}</TableCell>
               ))}
               <TableCell>
                 {status ? (

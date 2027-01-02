@@ -134,9 +134,19 @@ test('persists multiday Trips, ordered Routes and comments through the real API 
   await expect(
     page.getByRole('link', { name: trip.number, exact: true }),
   ).toBeVisible()
+  const persistedRow = page
+    .getByRole('table', { name: 'Рейсы', exact: true })
+    .getByRole('row')
+    .filter({ has: page.getByRole('link', { name: trip.number, exact: true }) })
   await expect(
-    page.getByText('22:00–12.12.2026 06:00', { exact: true }),
+    persistedRow.getByText('10.12.2026', { exact: true }),
   ).toBeVisible()
+  const interval = persistedRow.getByText('22:00–06:00', { exact: true })
+  await expect(interval).toBeVisible()
+  await expect(interval).toHaveAttribute(
+    'title',
+    '10.12.2026 22:00–12.12.2026 06:00',
+  )
 
   const reorder = [...selected].reverse()
   const editableTrip = (await (

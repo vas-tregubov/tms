@@ -18,9 +18,9 @@ const RoutesTable = ({ routes }: RoutesTableProps) => {
   const navigate = useNavigate()
   const { search } = useLocation()
   return (
-    <Table aria-label="Маршруты" className="min-w-[960px] table-fixed">
+    <Table aria-label="Маршруты" className="min-w-[1024px] table-fixed">
       <colgroup>
-        <col className="w-[100px]" />
+        <col className="w-32" />
         <col className="w-[140px]" />
         <col className="w-[180px]" />
         <col />
@@ -40,7 +40,7 @@ const RoutesTable = ({ routes }: RoutesTableProps) => {
             'Действия',
           ].map((label) => (
             <TableCell key={label} header>
-              <div className="inline-flex items-center gap-1 text-xs leading-4 font-normal">
+              <div className="inline-flex items-center gap-1">
                 {label}
                 {label === 'Время' && <RouteTimeHelp />}
               </div>
@@ -61,34 +61,26 @@ const RoutesTable = ({ routes }: RoutesTableProps) => {
                 <Link
                   to={detailsUrl}
                   state={{ routesSearch: search }}
-                  className="rounded-control text-xs leading-4 hover:underline focus-visible:outline-1 focus-visible:outline-primary"
+                  className="rounded-control hover:underline focus-visible:outline-1 focus-visible:outline-primary"
                 >
                   {route.number}
                 </Link>
               </TableCell>
               <TableCell>
-                <span className="text-xs leading-4">
-                  {route.date.split('-').reverse().join('.')}
-                </span>
+                <span>{route.date.split('-').reverse().join('.')}</span>
               </TableCell>
               <TableCell>
-                <span
-                  className="block truncate text-xs leading-4"
-                  title={route.startPoint.name}
-                >
+                <span className="block truncate" title={route.startPoint.name}>
                   {route.startPoint.name}
                 </span>
               </TableCell>
               <TableCell>
-                <span
-                  className="block truncate text-xs leading-4"
-                  title={route.endPoint.name}
-                >
+                <span className="block truncate" title={route.endPoint.name}>
                   {route.endPoint.name}
                 </span>
               </TableCell>
               <TableCell>
-                <span className="text-xs leading-4">
+                <span>
                   {route.startTime}–{route.endTime}
                 </span>
               </TableCell>
@@ -98,7 +90,7 @@ const RoutesTable = ({ routes }: RoutesTableProps) => {
                     {badgeStatus.label}
                   </StatusBadge>
                 ) : (
-                  <span className="text-xs leading-4">{route.status}</span>
+                  route.status
                 )}
               </TableCell>
               <TableCell>
